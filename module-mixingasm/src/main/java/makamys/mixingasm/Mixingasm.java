@@ -135,10 +135,20 @@ public class Mixingasm {
         }
         
         List<String> lines = listFile.exists() ? readConfigLines(listFile) : null;
-        boolean overwrite = lines != null && lines.contains(":replaceableFile");
-        
-        if(lines == null || overwrite) {
-            helper.createDefaultConfigFileIfMissing(listFile, overwrite);
+        // Regenerate from the bundled default when the file is missing,
+        // carries the legacy :replaceableFile marker, ended up empty (the
+        // game crashed while the default was being copied, leaving an
+        // empty inclusion list and a near-undebuggable crash later), or -
+        // for the *_default.txt file only - has not opted out via an
+        // active :doNotReplace line. Non-default files without markers
+        // are user-editable and left untouched for backwards compatibility.
+        boolean overwrite = lines == null
+                || lines.contains(":replaceableFile")
+                || lines.isEmpty()
+                || (name.endsWith("_default.txt") && !lines.contains(":doNotReplace"));
+
+        if(overwrite) {
+            helper.createDefaultConfigFileIfMissing(listFile, true);
             lines = readConfigLines(listFile);
         }
         

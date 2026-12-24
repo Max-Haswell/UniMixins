@@ -1,4 +1,5 @@
-:replaceableFile # This file will get OVERWRITTEN at launch, nullifying any changes made to it, unless you delete this line. It is recommended to edit transformer_inclusion_list.txt and transformer_exclusion_list.txt instead, though.
+#:doNotReplace
+# This file will get OVERWRITTEN at launch, nullifying any changes made to it, unless you uncomment the line above. It is recommended to edit transformer_inclusion_list.txt and transformer_exclusion_list.txt instead, though.
 
 # Mixingasm adds all transformers it doesn't "trust" to be Mixin-safe to the
 # mixin environment's transformer exclusion list, avoiding running them an
