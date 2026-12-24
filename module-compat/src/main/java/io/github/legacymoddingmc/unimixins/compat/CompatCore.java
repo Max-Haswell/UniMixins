@@ -6,6 +6,7 @@ import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin.MCVersion;
 import io.github.legacymoddingmc.unimixins.common.config.ConfigUtil;
 import io.github.legacymoddingmc.unimixins.compat.asm.IgnoreDuplicateJarsTransformer;
+import io.github.legacymoddingmc.unimixins.compat.asm.TrackClassLoadsTransformer;
 import net.minecraft.launchwrapper.IClassTransformer;
 import net.minecraft.launchwrapper.Launch;
 import org.apache.logging.log4j.Level;
@@ -30,6 +31,12 @@ public class CompatCore implements IFMLLoadingPlugin {
         if(CompatConfig.enableRemapper) {
             // We register the transformer this way to register it as early as possible.
             Launch.classLoader.registerTransformer(relativeClassName("asm.ASMRemapperTransformer"));
+        }
+
+        if(TrackClassLoadsTransformer.isEnabled()) {
+            // Debug option (-Dunimixins.trackClassLoads=...): log the stack
+            // trace of whoever loads a tracked class first.
+            Launch.classLoader.registerTransformer(relativeClassName("asm.TrackClassLoadsTransformer"));
         }
     }
 
