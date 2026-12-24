@@ -13,6 +13,12 @@ on:
     tags:
       - '*'
 
+# The default GITHUB_TOKEN permissions are read-only in newer repositories,
+# which cannot see draft releases or create/publish the GitHub release.
+# This workflow only ever writes the release itself, so grant contents:write.
+permissions:
+  contents: write
+
 jobs:
   build:
 
