@@ -3,6 +3,7 @@ dependencies {
 	shadow(project(":module-common")) {
 		transitive = false
 	}
+	testImplementation 'junit:junit:4.13.2'
 }
 
 archivesBaseName = archivesBaseName.replace("-1.7.10", "-compat-1.7.10")

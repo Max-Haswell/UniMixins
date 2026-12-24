@@ -1,5 +1,8 @@
 package io.github.legacymoddingmc.unimixins.common.config;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import java.io.*;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -9,6 +12,9 @@ import java.lang.reflect.Field;
 import java.util.*;
 
 public class AnnotatedProperties {
+
+    private static final Logger LOGGER = LogManager.getLogger("unimixins");
+
     public static void load(File file, Class<?> cls) {
         PropertyCollection properties = PropertyCollection.fromFile(file);
 
@@ -39,7 +45,7 @@ public class AnnotatedProperties {
                 }
             }
         } catch(Exception e) {
-            e.printStackTrace();
+            LOGGER.error("Failed to load properties from {} into {}", file, cls.getName(), e);
         }
 
         properties.writeToFile(file);

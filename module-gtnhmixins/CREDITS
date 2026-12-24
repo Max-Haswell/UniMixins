@@ -12,5 +12,7 @@ Modifications:
 - Made delegated transformer list get set to null before loading late mixins
 - Added 1.8+ @Mod and @IFMLPlugin annotations
 - Removed MixinExtras
+- Replaced MinecraftURLClassPath implementation with a delegating facade; the canonical implementation now lives in module-common (io.github.legacymoddingmc.unimixins.common.classpath) and is shared with SpongeMixins
+- Replaced Class.newInstance() with getDeclaredConstructor().newInstance() in LateMixinOrchestrationMixin, and empty catch blocks in GTNHMixinsCore with debug logging
 
 License: LGPL3 (see LICENSE)

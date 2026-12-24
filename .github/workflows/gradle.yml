@@ -30,20 +30,12 @@ jobs:
       run: chmod +x gradlew
     - name: Set up Gradle build
       run: ./gradlew setupCIWorkspace
-    - name: Build with Gradle
+    - name: Build with Gradle (includes unit tests)
       run: ./gradlew build
     - name: Copy artifacts to a single directory
-      run: |
-        mkdir build/tmp/ci -p
-        mkdir build/tmp/ci-dev -p
-        mkdir build/tmp/ci-sources -p
-        cp module-*/build/libs/* build/tmp/ci
-        mv build/tmp/ci/*-all-*-dev.jar build/tmp/ci-dev
-        mv build/tmp/ci/*-compat-*-dev.jar build/tmp/ci-dev
-        rm build/tmp/ci/*-dev.jar
-        mv build/tmp/ci-dev/* build/tmp/ci
-        rm build/tmp/ci/*-common-*.jar
-        mv build/tmp/ci/*-sources.jar build/tmp/ci-sources
+      # Deterministic collector (see scripts/collect_artifacts.py for the
+      # selection rules); replaces the old mv-by-glob shell logic.
+      run: python3 scripts/collect_artifacts.py
     - uses: actions/upload-artifact@v4
       with:
         name: Package

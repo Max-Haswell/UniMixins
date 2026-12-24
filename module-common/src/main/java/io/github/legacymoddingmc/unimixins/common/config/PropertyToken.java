@@ -14,9 +14,10 @@ public class PropertyToken {
 
     public PropertyToken(List<String> comment, String propertyString) {
         this.comment = ImmutableList.copyOf(comment);
-        String[] pair = propertyString.split("=");
+        // Split on the first '=' only, so values may themselves contain '='
+        String[] pair = propertyString.split("=", 2);
         if (pair.length != 2) {
-            throw new RuntimeException();
+            throw new IllegalArgumentException("Invalid property string (expected key=value): " + propertyString);
         } else {
             key = pair[0];
             value = pair[1];

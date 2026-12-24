@@ -8,16 +8,11 @@ import org.apache.logging.log4j.Logger;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class SanityCheckHelper {
 
     private static final Logger LOGGER = LogManager.getLogger("unimixins");
-
-    private static final Pattern LETTER = Pattern.compile("[a-z]");
 
     static {
         ConfigUtil.load(SanityCheckConfig.class);
@@ -76,26 +71,13 @@ public class SanityCheckHelper {
             if(path.endsWith(".jar")) {
                 String[] components = path.split("/");
                 String name = components[components.length - 1].toLowerCase();
-                Matcher matcher = LETTER.matcher(name);
-                if(matcher.find()) {
-                    int firstLetterIndex = matcher.start();
-                    if (anyPrefixesMatch(name.substring(firstLetterIndex), concerningPrefixes)) {
-                        matches.add(name);
-                    }
+                if (JarPrefixMatcher.jarNameMatchesAnyPrefix(name, concerningPrefixes)) {
+                    matches.add(name);
                 }
             }
         }
 
         return matches;
-    }
-
-    private static boolean anyPrefixesMatch(String s, Collection<String> prefixes) {
-        for(String p : prefixes) {
-            if(s.startsWith(p)) {
-                return true;
-            }
-        }
-        return false;
     }
 
 }

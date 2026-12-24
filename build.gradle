@@ -13,6 +13,11 @@ buildscript {
 		}
 	}
 	dependencies {
+		// NOTE: intentionally still dynamic ("1.1.+"): upstream publishes the
+		// anatawa12 ForgeGradle 1.2 line only as a moving 1.1.x line, so pinning
+		// to a guessed patch version could break the build. Revisit if/when
+		// upstream publishes immutable releases. All other plugin versions
+		// in this project are pinned.
 		classpath 'com.anatawa12.forge:ForgeGradle:1.2-1.1.+'
 	}
 }
@@ -134,14 +139,25 @@ allprojects {
 	}
 	
 	// Put license, credits and readme in jar
+	// NOTE: this must be a task, not configuration-time delete/copy: running file
+	// operations while configuring breaks up-to-date checks/configuration cache
+	// and re-copies on every invocation (even for `tasks`/`help`).
 
-	delete "$projectDir/build/tmp/license"
-
-	copy {
+	task copyLicenseFiles(type: Copy) {
 		from "$projectDir"
 		into "$projectDir/build/tmp/license"
 		include "CREDITS", "LICENSE*", "README*"
+
+		// Copy does not remove files deleted from the source; clean first so
+		// stale license files cannot linger in the output.
+		doFirst {
+			project.delete("$projectDir/build/tmp/license")
+		}
 	}
-	
+
 	sourceSets.main.resources.srcDir("build/tmp/license")
+	processResources.dependsOn copyLicenseFiles
+	tasks.withType(Jar).all {
+		dependsOn copyLicenseFiles
+	}
 }

@@ -4,6 +4,10 @@ Classes used:
 
 ru.timeconqueror.spongemixins.*
 com.gtnewhorizon.gtnhmixins.GTNHMixins (modified to not have @Mod annotation)
+com.gtnewhorizon.gtnhmixins.MinecraftURLClassPath (delegating facade, see below)
+
+Modifications:
+- Replaced MinecraftURLClassPath implementation with a delegating facade; the canonical implementation now lives in module-common (io.github.legacymoddingmc.unimixins.common.classpath, shadowed and relocated to unimixins.spongemixins.repackage.common) and is shared with GTNHMixins. This module now shadows module-common like the other modules.
 
 License: LGPL3 (see LICENSE.LGPLv3)
 

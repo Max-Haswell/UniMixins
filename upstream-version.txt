@@ -1,0 +1,4 @@
+# Last LegacyModdingMC/UniMixins release synced into this fork.
+# Checked weekly by scripts/check_unimixins_release.py (.github/workflows/upstream-check.yml).
+# Update this file when porting a new upstream release (see docs/upstream-sync.md).
+0.3.2

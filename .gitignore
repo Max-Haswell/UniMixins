@@ -29,6 +29,9 @@ eclipse
 bin/
 .classpath
 
+# python (scripts/)
+__pycache__/
+
 # other
 bin/
 jars/

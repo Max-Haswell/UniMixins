@@ -1,10 +1,14 @@
 package io.github.legacymoddingmc.unimixins.common.config;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import java.io.*;
 import java.util.*;
-import java.util.stream.Collectors;
 
 class PropertyCollection {
+
+    private static final Logger LOGGER = LogManager.getLogger("unimixins");
 
     // We use a TreeMap so keys are automatically sorted
     private Map<String, PropertyToken> properties = new TreeMap<>();
@@ -43,8 +47,8 @@ class PropertyCollection {
                         comment.clear();
                     }
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (IOException e) {
+                LOGGER.error("Failed to read config file {}", file, e);
             }
         }
     }
@@ -67,8 +71,8 @@ class PropertyCollection {
                     }
                     bw.write(token.getKey() + "=" + token.getValue() + "\n\n");
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (IOException e) {
+                LOGGER.error("Failed to write config file {}", file, e);
             }
         }
     }

@@ -62,7 +62,7 @@ public class LateMixinOrchestrationMixin {
                 GTNHMixins.LOGGER.error("Class {} has the @LateMixin annotation, but does not implement the ILateMixinLoader interface!", mixinClassName);
                 continue;
             }
-            ILateMixinLoader lateLoader = (ILateMixinLoader) lateMixinClass.newInstance();
+            ILateMixinLoader lateLoader = (ILateMixinLoader) lateMixinClass.getDeclaredConstructor().newInstance();
             GTNHMixins.log("Loading mixins from ILateMixinLoader [{}]", lateLoader.getClass().getName());
             final String mixinConfig = lateLoader.getMixinConfig();
             final Config config = Config.create(mixinConfig, null);

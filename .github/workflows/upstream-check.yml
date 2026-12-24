@@ -1,0 +1,43 @@
+# Weekly check that the vendored upstreams (see each module's CREDITS and
+# module-*/gradle.properties) have not moved past the snapshots we ship.
+# scripts/check_upstream.py exits non-zero when a required upstream has a
+# newer release, which fails this workflow and alerts maintainers.
+# The Fabric Mixin flavor is intentionally pinned (Java 8 / Gradle 6) and is
+# reported as warning-only by the script, so it does not fail this check.
+#
+# A second job checks whether UniMixins itself (LegacyModdingMC/UniMixins)
+# has a newer release than the one synced into this fork
+# (upstream-version.txt); see docs/upstream-sync.md for how to port it.
+# Both checks only DETECT updates and alert maintainers - applying an
+# upstream update is a reviewed merge, not unattended automation.
+
+name: Upstream sync check
+
+on:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check upstream versions
+        run: python3 scripts/check_upstream.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  unimixins-release:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for newer UniMixins release
+        run: python3 scripts/check_unimixins_release.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

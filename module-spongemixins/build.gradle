@@ -1,13 +1,17 @@
 dependencies {
 	compileOnly('org.spongepowered:mixin:0.8.5')
+	shadow(project(":module-common")) {
+		transitive = false
+	}
 }
 
 archivesBaseName = archivesBaseName.replace("-1.7.10", "-spongemixins-1.7.10")
 
 shadowJar {
 	archiveClassifier = ''
-	configurations = []
+	configurations = [project.configurations.shadow]
 	relocate 'com.gtnewhorizon', 'ru.timeconqueror.spongemixins.repackage.com.gtnewhorizon'
+	relocate 'io.github.legacymoddingmc.unimixins.common', 'io.github.legacymoddingmc.unimixins.spongemixins.repackage.common'
 	manifest {
 		attributes (
 			'TweakClass': 'org.spongepowered.asm.launch.MixinTweaker',

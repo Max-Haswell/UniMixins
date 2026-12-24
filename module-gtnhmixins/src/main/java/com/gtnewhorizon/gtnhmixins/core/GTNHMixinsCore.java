@@ -69,7 +69,9 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
             try {
                 MixinService.getService().getBytecodeProvider().getClassNode(clsName, false);
                 loadedCoremods.add(coreModIdentifier);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                LOGGER.debug("Manual coremod probe: class not present: {}", clsName, e);
+            }
         });
 
         // Grab a list of tweakers (fastcraft)
@@ -78,14 +80,18 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
             try {
                 obj = Reflection.pluginWrapperClass.isInstance(tweak) ? Reflection.coreModInstanceField.get(tweak) : tweak;
                 loadedCoremods.add(obj.toString().split("@")[0]);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                LOGGER.debug("Failed to identify tweaker {}", tweak, e);
+            }
         }
         // Now coremods
         for (Object coremod : coremodList) {
             try {
                 Object theMod = Reflection.coreModInstanceField.get(coremod);
                 loadedCoremods.add(theMod.toString().split("@")[0]);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                LOGGER.debug("Failed to identify coremod {}", coremod, e);
+            }
         }
         return loadedCoremods;
     }

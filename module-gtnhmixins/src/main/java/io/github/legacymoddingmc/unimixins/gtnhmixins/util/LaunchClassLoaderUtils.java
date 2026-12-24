@@ -21,8 +21,7 @@ public class LaunchClassLoaderUtils {
             negativeResourceCacheField.setAccessible(true);
             negativeResourceCache = (Set<String>) negativeResourceCacheField.get(Launch.classLoader);
         } catch (Exception e) {
-            e.printStackTrace();
-            throw new RuntimeException(e);
+            throw new RuntimeException("Failed to access LaunchClassLoader resource cache", e);
         }
     }
 
