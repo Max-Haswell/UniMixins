@@ -29,6 +29,7 @@
  *    convention plugin's shadow support.
  */
 
+import com.github.jengelman.gradle.plugins.shadow.ShadowExtension
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JvmVendorSpec
@@ -45,7 +46,7 @@ apply plugin: 'maven-publish'
 
 // Artifacts are published explicitly (see root build.gradle); do not also
 // register a shadow variant on the java component.
-extensions.configure(com.github.jengelman.gradle.plugins.shadow.ShadowExtension) {
+extensions.configure(ShadowExtension) {
 	addShadowVariantIntoJavaComponent.set(false)
 }
 
