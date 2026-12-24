@@ -35,7 +35,7 @@ def getJarTaskName(name, classifier) {
 // configure actions of the foreign project would run nested inside ours.
 def getModuleJarTask(name, classifier = '') {
 	def parts = getJarTaskName(name, classifier).split(':')
-	return project(parts[1]).tasks.named(parts[2])
+	return project(':' + parts[1]).tasks.named(parts[2])
 }
 
 def getModuleJar(name, classifier = '') {
