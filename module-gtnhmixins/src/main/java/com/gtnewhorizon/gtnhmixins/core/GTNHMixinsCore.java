@@ -75,13 +75,18 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
         });
 
         // Grab a list of tweakers (fastcraft)
-        for (Object tweak : (ArrayList<?>) Launch.blackboard.get("Tweaks")) {
-            final Object obj;
-            try {
-                obj = Reflection.pluginWrapperClass.isInstance(tweak) ? Reflection.coreModInstanceField.get(tweak) : tweak;
-                loadedCoremods.add(obj.toString().split("@")[0]);
-            } catch (Exception e) {
-                LOGGER.debug("Failed to identify tweaker {}", tweak, e);
+        Object tweaks = Launch.blackboard.get("Tweaks");
+        if (tweaks instanceof List) {
+            for (Object tweak : (List<?>) tweaks) {
+                final Object obj;
+                try {
+                    obj = Reflection.pluginWrapperClass.isInstance(tweak) ? Reflection.coreModInstanceField.get(tweak) : tweak;
+                    if (obj != null) {
+                        loadedCoremods.add(obj.toString().split("@")[0]);
+                    }
+                } catch (Exception e) {
+                    LOGGER.debug("Failed to identify tweaker {}", tweak, e);
+                }
             }
         }
         // Now coremods
@@ -98,7 +103,8 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
 
     @Override
     public void injectData(Map<String, Object> data) {
-        isObf = (boolean) data.get("runtimeDeobfuscationEnabled");
+        Object runtimeDeobfuscationEnabled = data.get("runtimeDeobfuscationEnabled");
+        isObf = runtimeDeobfuscationEnabled instanceof Boolean && (Boolean) runtimeDeobfuscationEnabled;
         GTNHMixins.log("Searching coremodList for IEarlyMixinLoaders");
 
         final Object coremodList = data.get("coremodList");
@@ -116,6 +122,10 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
                         final String mixinConfig = loader.getMixinConfig();
                         final Config config = Config.create(mixinConfig, null);
                         final List<String> mixins = loader.getMixins(loadedCoremods);
+                        if (mixins == null) {
+                            GTNHMixins.LOGGER.warn("IEarlyMixinLoader {} returned a null mixins list, treating it as empty", loader.getClass().getName());
+                            continue;
+                        }
                         for (String mixin : mixins) {
                             GTNHMixins.log("Loading [{}] {}", mixinConfig, mixin);
                         }

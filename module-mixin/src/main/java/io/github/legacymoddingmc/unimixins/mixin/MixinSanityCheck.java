@@ -5,6 +5,7 @@ import net.minecraft.launchwrapper.Launch;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import static io.github.legacymoddingmc.unimixins.mixin.MixinCore.LOGGER;
 
@@ -24,11 +25,11 @@ public class MixinSanityCheck {
         LOGGER.debug("Name of jar containing MixinCore: " + mixinCoreJarName);
         LOGGER.debug("Name of jar containing MixinTweaker: " + mixinTweakerJarName);
 
-        if(!mixinCoreJarName.equals(mixinTweakerJarName)) {
+        if(!Objects.equals(mixinCoreJarName, mixinTweakerJarName)) {
             boolean isSuspectedToBeDueToNaming =
                     mixinCoreJarName != null && mixinTweakerJarName != null
                             && mixinCoreJarName.compareToIgnoreCase(mixinTweakerJarName) > 0;
-            return Arrays.asList("A different version of Mixin (the one inside " + stringOr(mixinTweakerJarName, "unknown") + ") is getting loaded instead of UniMixins's one (inside " + stringOr(mixinCoreJarName, "unknown") + ")!" + (isSuspectedToBeDueToNaming ? " This is probably because because UniMixins's jar name comes later alphabetically. Try renaming it to come first (for example, by adding a '!' character at the beginning of the file name)." : ""));
+            return Arrays.asList("A different version of Mixin (the one inside " + stringOr(mixinTweakerJarName, "unknown") + ") is getting loaded instead of UniMixins's one (inside " + stringOr(mixinCoreJarName, "unknown") + ")!" + (isSuspectedToBeDueToNaming ? " This is probably because UniMixins's jar name comes later alphabetically. Try renaming it to come first (for example, by adding a '!' character at the beginning of the file name)." : ""));
         }
         return Arrays.asList();
     }

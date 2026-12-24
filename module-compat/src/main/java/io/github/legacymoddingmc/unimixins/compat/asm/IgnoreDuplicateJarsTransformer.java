@@ -43,8 +43,7 @@ public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
                     }
                 }
             } catch(Exception e) {
-                LOGGER.error("Failed to enumerate command line java agents");
-                e.printStackTrace();
+                LOGGER.error("Failed to enumerate command line java agents", e);
             }
 
         }
@@ -83,7 +82,7 @@ public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
             classNode.accept(writer);
             return writer.toByteArray();
         } catch(Exception e) {
-            e.printStackTrace();
+            LOGGER.error("IgnoreDuplicateJarsTransformer: failed to transform ModDiscoverer#identifyMods", e);
         }
 
         return bytes;
@@ -111,15 +110,14 @@ public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
                             if (mc.isClasspath()) {
                                 LOGGER.info("Removing duplicate Java agent mod candidate: " + file.getName());
                                 candidates.remove(mc);
-                                mcs.remove(mc);
+                                it.remove();
                             }
                         }
                     }
                 }
 
             } catch(Exception e) {
-                LOGGER.error("Failed to remove duplicate mod candidates, the Mixin Java agent will cause a duplicate mod error. Add the UniMix jar as the java agent instead.");
-                e.printStackTrace();
+                LOGGER.error("Failed to remove duplicate mod candidates, the Mixin Java agent will cause a duplicate mod error. Add the UniMix jar as the java agent instead.", e);
             }
         }
 

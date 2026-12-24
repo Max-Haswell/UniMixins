@@ -6,6 +6,7 @@ import org.objectweb.asm.tree.ClassNode;
 
 import javax.annotation.Nonnull;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
@@ -42,37 +43,37 @@ public interface ITargetMod {
     class Predicates {
 
         public static Predicate<String> equals(String str) {
-            return s -> s.equals(str);
+            return s -> Objects.equals(s, str);
         }
 
         public static Predicate<String> contains(String str) {
-            return s -> s.contains(str);
+            return s -> s != null && str != null && s.contains(str);
         }
 
         public static Predicate<String> endsWith(String str) {
-            return s -> s.endsWith(str);
+            return s -> s != null && str != null && s.endsWith(str);
         }
 
         public static Predicate<String> startsWith(String str) {
-            return s -> s.startsWith(str);
+            return s -> s != null && str != null && s.startsWith(str);
         }
 
         public static Predicate<String> matches(String str) {
-            return s -> s.matches(str);
+            return s -> s != null && str != null && s.matches(str);
         }
 
         /**
-         * Returns a predicate that is true if the version provided is greater than the version it is compared to.
+         * Returns a predicate that is true if the version being tested is greater than the version provided.
          */
         public static Predicate<String> versionGreater(String version) {
-            return s -> new ComparableVersion(version).compareTo(new ComparableVersion(s)) > 0;
+            return s -> s != null && version != null && new ComparableVersion(s).compareTo(new ComparableVersion(version)) > 0;
         }
 
         /**
-         * Returns a predicate that is true if the version provided is lower than the version it is compared to.
+         * Returns a predicate that is true if the version being tested is lower than the version provided.
          */
         public static Predicate<String> versionLower(String version) {
-            return s -> new ComparableVersion(version).compareTo(new ComparableVersion(s)) < 0;
+            return s -> s != null && version != null && new ComparableVersion(s).compareTo(new ComparableVersion(version)) < 0;
         }
 
         /**

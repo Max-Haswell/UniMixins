@@ -147,15 +147,16 @@ public class ASMRemapperTransformer implements IClassTransformer {
                     }
                 }
             } catch (Exception e) {
-                e.printStackTrace();
-                throw new RuntimeException("Failed to determine real package name Mixin's shaded ASM.");
-            } finally {
-                if(realASMPackagePrefix == null) {
-                    realASMPackagePrefix = "UNKNOWN";
-                }
-
-                LOGGER.debug("Resolved real package prefix to: " + realASMPackagePrefix);
+                LOGGER.error("Failed to determine real package prefix of Mixin's shaded ASM", e);
+                throw new IllegalStateException("Failed to determine real package prefix of Mixin's shaded ASM", e);
             }
+
+            if(realASMPackagePrefix == null) {
+                // Fail fast instead of silently generating remapped names with a bogus "UNKNOWN" prefix
+                throw new IllegalStateException("IMixinConfigPlugin.preApply not found; cannot determine the package prefix of Mixin's shaded ASM");
+            }
+
+            LOGGER.debug("Resolved real package prefix to: " + realASMPackagePrefix);
         }
         return realASMPackagePrefix;
     }

@@ -1,11 +1,12 @@
 package makamys.mixingasm;
 
 import java.io.File;
-import java.io.FileReader;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -74,7 +75,9 @@ public class Mixingasm {
                 .collect(Collectors.toList());
         
         for(IClassTransformer trans : Launch.classLoader.getTransformers()) {
-            String name = trans.getClass().getCanonicalName();
+            String canonicalName = trans.getClass().getCanonicalName();
+            // getCanonicalName() is null for anonymous/local/array (e.g. lambda) classes
+            String name = canonicalName != null ? canonicalName : trans.getClass().getName();
             boolean included = false;
             if((included = (transformerInclusionPatterns.stream().anyMatch(p -> patternMatches(name, p))
                     || trans instanceof IMixinSafeTransformer
@@ -90,15 +93,46 @@ public class Mixingasm {
     }
 
     private static boolean patternMatches(String str, String patternStr) {
-        Pattern pattern = Pattern.compile(patternStr.replace(".", "\\.").replace("*", ".*"));
-        return pattern.matcher(str).matches();
+        if (str == null || patternStr == null) {
+            return false;
+        }
+        // Wildcard matching without regex: '*' matches any (possibly empty) sequence,
+        // every other character is matched literally. This way regex metacharacters
+        // in user config patterns can neither throw PatternSyntaxException nor mis-match.
+        int sIdx = 0;
+        int pIdx = 0;
+        int starIdx = -1;
+        int match = 0;
+        while (sIdx < str.length()) {
+            if (pIdx < patternStr.length() && patternStr.charAt(pIdx) == str.charAt(sIdx)) {
+                sIdx++;
+                pIdx++;
+            } else if (pIdx < patternStr.length() && patternStr.charAt(pIdx) == '*') {
+                starIdx = pIdx++;
+                match = sIdx;
+            } else if (starIdx != -1) {
+                pIdx = starIdx + 1;
+                match++;
+                sIdx = match;
+            } else {
+                return false;
+            }
+        }
+        while (pIdx < patternStr.length() && patternStr.charAt(pIdx) == '*') {
+            pIdx++;
+        }
+        return pIdx == patternStr.length();
     }
     
     private static List<String> readConfig(String name){
         ConfigHelper helper = new ConfigHelper(MODID);
-        File listFile = new File(Launch.minecraftHome, "config/" + MODID + "/" + name);
+        File minecraftHome = Launch.minecraftHome != null ? Launch.minecraftHome : new File(".");
+        File listFile = new File(minecraftHome, "config/" + MODID + "/" + name);
         
-        listFile.getParentFile().mkdirs();
+        File parentDir = listFile.getParentFile();
+        if (parentDir != null && !parentDir.exists() && !parentDir.mkdirs()) {
+            LOGGER.warn("Failed to create config directory {}", parentDir);
+        }
         
         List<String> lines = listFile.exists() ? readConfigLines(listFile) : null;
         boolean overwrite = lines != null && lines.contains(":replaceableFile");
@@ -112,15 +146,14 @@ public class Mixingasm {
     }
     
     private static List<String> readConfigLines(File file){
-        try (FileReader fr = new FileReader(file)){
+        try (InputStreamReader fr = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)){
             return IOUtils.readLines(fr).stream()
                     .map(l -> l.contains("#") ? l.substring(0, l.indexOf('#')) : l)
                     .map(l -> l.trim())
                     .filter(l -> !l.isEmpty())
                     .collect(Collectors.toList());
         } catch(Exception e) {
-            System.out.println("Failed to read " + file);
-            e.printStackTrace();
+            LOGGER.error("Failed to read {}", file, e);
         }
         return Arrays.asList();
     }

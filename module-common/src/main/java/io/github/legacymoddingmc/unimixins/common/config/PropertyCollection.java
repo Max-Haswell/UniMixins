@@ -26,9 +26,11 @@ class PropertyCollection {
         List<String> keyOrder = new ArrayList<>();
 
         if (file.exists()) {
-            try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
+                int lineNumber = 0;
                 while (true) {
                     String line = br.readLine();
+                    lineNumber++;
                     if (line == null) break;
                     if (line.isEmpty()) continue;
 
@@ -39,10 +41,15 @@ class PropertyCollection {
                     } else {
                         prop = line;
 
-                        PropertyToken token = new PropertyToken(comment, prop);
-                        properties.put(token.getKey(), token);
+                        try {
+                            PropertyToken token = new PropertyToken(comment, prop);
+                            properties.put(token.getKey(), token);
 
-                        keyOrder.add(token.getKey());
+                            keyOrder.add(token.getKey());
+                        } catch (IllegalArgumentException e) {
+                            // A single malformed line (e.g. hand-edited without '=') must not kill startup
+                            LOGGER.warn("Skipping invalid property at {}:{}: {}", file, lineNumber, prop);
+                        }
 
                         comment.clear();
                     }
@@ -61,8 +68,11 @@ class PropertyCollection {
         boolean dirty = properties.values().stream().anyMatch(PropertyToken::isDirty);
 
         if(dirty) {
-            file.getParentFile().mkdirs();
-            try (BufferedWriter bw = new BufferedWriter(new FileWriter(file))) {
+            File parent = file.getParentFile();
+            if (parent != null) {
+                parent.mkdirs();
+            }
+            try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
                 for (Map.Entry<String, PropertyToken> e : properties.entrySet()) {
                     PropertyToken token = e.getValue();
 

@@ -19,8 +19,7 @@ public class CrashReportEnhancer {
             addMixinsToCrashReport(category, classesInStackTrace);
         } catch (Throwable t) {
             // If an error happens here, the game will silently crash, so we must make sure that does not happen.
-            LOGGER.error("Encountered error while enhancing crash report");
-            t.printStackTrace();
+            LOGGER.error("Encountered error while enhancing crash report", t);
         }
     }
 
@@ -51,10 +50,16 @@ public class CrashReportEnhancer {
                 Field f = ClassInfo.class.getDeclaredField("mixins");
                 if (f != null) {
                     f.setAccessible(true);
-                    return (Set<IMixinInfo>) f.get(ci);
+                    Object value = f.get(ci);
+                    if (value instanceof Collection) {
+                        @SuppressWarnings("unchecked")
+                        Collection<IMixinInfo> mixins = (Collection<IMixinInfo>) value;
+                        return mixins;
+                    }
                 }
             }
         } catch (Exception e) {
+            LOGGER.debug("Failed to read mixins for class {}", s, e);
         }
         return Collections.emptySet();
     }

@@ -66,8 +66,9 @@ public class LoadControllerMixin {
 
         Field transformerField = Proxy.class.getDeclaredField("transformer");
         transformerField.setAccessible(true);
-        @SuppressWarnings("OptionalGetWithoutIsPresent")
-        Object transformer = transformerField.get(Launch.classLoader.getTransformers().stream().filter(Proxy.class::isInstance).findFirst().get());
+        Object proxy = Launch.classLoader.getTransformers().stream().filter(Proxy.class::isInstance).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Mixin transformer (Proxy) not found in LaunchClassLoader transformers; Mixin does not appear to be initialised"));
+        Object transformer = transformerField.get(proxy);
 
         Class<?> mixinTransformerClass = Class.forName("org.spongepowered.asm.mixin.transformer.MixinTransformer");
 

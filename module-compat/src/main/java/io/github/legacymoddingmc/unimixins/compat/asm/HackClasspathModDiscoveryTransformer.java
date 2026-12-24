@@ -56,7 +56,7 @@ public class HackClasspathModDiscoveryTransformer implements IClassTransformer {
             classNode.accept(writer);
             return writer.toByteArray();
         } catch(Exception e) {
-            e.printStackTrace();
+            LOGGER.error("HackClasspathModDiscoveryTransformer: failed to transform ModDiscoverer#findClasspathMods", e);
         }
 
         return bytes;

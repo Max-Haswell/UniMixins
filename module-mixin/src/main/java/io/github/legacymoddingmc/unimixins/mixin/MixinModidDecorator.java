@@ -57,21 +57,22 @@ public final class MixinModidDecorator {
 
     private static Map<String, String> createJarNameToModidMap() {
         Map<String, String> map = new HashMap<>();
-        try {
-            for (URL url : Collections.list(Launch.classLoader.getResources("mcmod.info"))) {
-                String fileName = getJarNameFromResourceUrl(url);
-                if (fileName != null) {
+        for (URL url : Collections.list(Launch.classLoader.getResources("mcmod.info"))) {
+            String fileName = getJarNameFromResourceUrl(url);
+            if (fileName != null) {
+                try {
                     List<ModMetadata> metas = parseMcmodInfo(url);
-                    if (!metas.isEmpty()) {
+                    if (metas != null && !metas.isEmpty()) {
                         String modid = metas.get(0).modid;
                         if (modid != null) {
                             map.put(fileName, createUniqueModid(modid, map.values()));
                         }
                     }
+                } catch (Exception e) {
+                    // One broken mcmod.info must not abort the whole map
+                    logger.warn("Failed to read mcmod.info at " + url, e);
                 }
             }
-        } catch (Exception e) {
-            logger.warn("Failed to construct jar name -> modid map, mod names will not be shown in errors.");
         }
         return map;
     }
@@ -112,12 +113,26 @@ public final class MixinModidDecorator {
 
     private static List<ModMetadata> parseMcmodInfo(URL url) {
         try {
-            JsonElement root = new Gson().fromJson(new InputStreamReader(url.openStream()), JsonElement.class);
-            if (root.isJsonArray()) {
-                return Arrays.asList(new Gson().fromJson(new InputStreamReader(url.openStream()), ModMetadata[].class));
-            } else {
-                return ((ModMetadataCollection)new Gson().fromJson(new InputStreamReader(url.openStream()), ModMetadataCollection.class)).modList;
+            String content;
+            try (InputStreamReader reader = new InputStreamReader(url.openStream(), java.nio.charset.StandardCharsets.UTF_8)) {
+                StringBuilder sb = new StringBuilder();
+                char[] buf = new char[4096];
+                int n;
+                while ((n = reader.read(buf)) != -1) {
+                    sb.append(buf, 0, n);
+                }
+                content = sb.toString();
             }
+            JsonElement root = new Gson().fromJson(content, JsonElement.class);
+            if (root == null) {
+                return Arrays.asList();
+            }
+            if (root.isJsonArray()) {
+                ModMetadata[] metas = new Gson().fromJson(content, ModMetadata[].class);
+                return metas != null ? Arrays.asList(metas) : Arrays.asList();
+            }
+            ModMetadataCollection collection = new Gson().fromJson(content, ModMetadataCollection.class);
+            return collection != null && collection.modList != null ? collection.modList : Arrays.asList();
         } catch (Exception e) {
             logger.warn("Failed to parse mcmod.info at " + url + ": " + e);
         }

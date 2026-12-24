@@ -31,8 +31,14 @@ public class AllCore implements IFMLLoadingPlugin {
                 content = IOUtils.toString(in, StandardCharsets.UTF_8);
             }
             for(String s : parseEmbeddedCorePluginNames(content)) {
-                Class<?> cls = Class.forName(s);
-                embeddedCorePluginClasses.add(cls);
+                try {
+                    Class<?> cls = Class.forName(s);
+                    if (!embeddedCorePluginClasses.contains(cls)) {
+                        embeddedCorePluginClasses.add(cls);
+                    }
+                } catch (ClassNotFoundException e) {
+                    throw new IllegalStateException("Embedded core plugin class listed in META-INF/unimixins-all.EmbeddedFMLCorePlugins.txt not found: " + s, e);
+                }
             }
 
         } catch(Exception e) {
@@ -57,11 +63,14 @@ public class AllCore implements IFMLLoadingPlugin {
     public AllCore() {
         LOGGER.info("Instantiating AllCore");
 
+        // Rebuild (never append to) the instance list, so a second instantiation
+        // cannot duplicate the embedded plugins, their transformers or injectData calls.
+        embeddedCorePluginInstances.clear();
         for(Class<?> cls : embeddedCorePluginClasses) {
             try {
                 embeddedCorePluginInstances.add((IFMLLoadingPlugin)cls.getDeclaredConstructor().newInstance());
             } catch (Exception e) {
-                throw new RuntimeException(e);
+                throw new RuntimeException("Failed to instantiate embedded core plugin " + cls.getName(), e);
             }
         }
     }

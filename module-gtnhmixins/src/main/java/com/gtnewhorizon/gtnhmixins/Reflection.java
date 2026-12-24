@@ -20,7 +20,11 @@ public class Reflection {
     
     static {
         try {
-            mixin_0_7 = new ComparableVersion((String)Launch.blackboard.get("mixin.initialised")).compareTo(new ComparableVersion("0.8")) < 0;
+            Object mixinVersionObj = Launch.blackboard.get("mixin.initialised");
+            if (!(mixinVersionObj instanceof String)) {
+                throw new IllegalStateException("Mixin is not initialised yet (Launch.blackboard[\"mixin.initialised\"] = " + mixinVersionObj + "); gtnhmixins Reflection must not be loaded before MixinBootstrap");
+            }
+            mixin_0_7 = new ComparableVersion((String) mixinVersionObj).compareTo(new ComparableVersion("0.8")) < 0;
 
             /* We're referencing classes here in FML or SpongePowered Mixins, these _should_ be safe to call early */
 
@@ -96,8 +100,8 @@ public class Reflection {
             mixinClassesField = mixinConfigClass.getDeclaredField("mixinClasses");
             mixinClassesField.setAccessible(true);
 
-        } catch (ClassNotFoundException | NoSuchFieldException | NoSuchMethodException e) {
-            throw new RuntimeException(e);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to initialise gtnhmixins Reflection helpers for the current Mixin version", e);
         }
     }
 
