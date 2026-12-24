@@ -147,11 +147,25 @@ jobs:
           cat /tmp/last-release.json | jq '.id' > /tmp/draft_id.txt
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Prepare release asset (combined jar only, renamed)
+        # This fork publishes a single file per release: the combined -all
+        # jar, renamed to UniMixins.All-<tag>.jar. The per-module jars stay
+        # in the CI artifacts (Package) but are not release assets.
+        run: |
+          mkdir -p release-assets
+          found=0
+          for f in build/tmp/ci/+unimixins-all-*.jar; do
+            case "$f" in *-dev.jar) continue;; esac
+            cp "$f" "release-assets/UniMixins.All-${RELEASE_VERSION}.jar"
+            found=1
+          done
+          [ "$found" = 1 ] || { echo "ERROR: combined -all jar not found in build/tmp/ci"; exit 1; }
+          ls -la release-assets
       - name: Release
         uses: softprops/action-gh-release@v1
         with:
-          name: UniMixins ${{ github.ref_name }} (fork)
-          files: build/tmp/ci/*.jar
+          name: UniMixins-All - ${{ github.ref_name }}
+          files: release-assets/*.jar
           body_path: /tmp/changelog.md
       # External publishing (Modrinth / CurseForge / GTNH Maven) needs the
       # project owner's tokens and Maven credentials. Forks cutting their own
