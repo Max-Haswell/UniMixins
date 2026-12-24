@@ -1,8 +1,14 @@
-archivesBaseName = archivesBaseName.replace("-1.7.10", "-common-1.7.10" )
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
+
+tasks.withType(AbstractArchiveTask).configureEach {
+	archiveBaseName.set("${project.archives_base}-common-1.7.10")
+}
 
 dependencies {
 	testImplementation 'junit:junit:4.13.2'
 }
 
-// Obfuscation is unnecessary since this module does not reference Minecraft classes
-reobf.enabled = false
+// Obfuscation is unnecessary since this module does not reference Minecraft
+// classes; the plain RFG jar (classifier "dev") is the release artifact for
+// this module (it is embedded into the other jars and excluded from
+// releases by scripts/collect_artifacts.py).

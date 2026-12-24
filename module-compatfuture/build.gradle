@@ -1,21 +1,32 @@
-archivesBaseName = archivesBaseName.replace("-1.7.10", "-compatfuture-1.7.10")
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
-// Obfuscation is unnecessary since this module does not reference Minecraft classes
-reobf.enabled = false
+tasks.withType(AbstractArchiveTask).configureEach {
+	archiveBaseName.set("${project.archives_base}-compatfuture-1.7.10")
+}
+
+// Obfuscation is unnecessary since this module does not reference Minecraft
+// classes (was: reobf.enabled = false under ForgeGradle).
+
+minecraft {
+	injectedTags.put("VERSION", baseVersion)
+	tagReplacementFiles.add("CompatFutureModule.java")
+}
 
 shadowJar {
-	archiveClassifier = ""
-	configurations = []
+	archiveClassifier.set("dev")
+	configurations = [project.configurations.shadow]
 	relocate 'io.github.legacymoddingmc.unimixins.compat.stub.cpw', 'cpw'
 
 	manifest {
-		attributes (
-				'FMLCorePluginContainsFMLMod': true,
-				'ForceLoadAsMod': true,
-				'FMLCorePlugin': 'io.github.legacymoddingmc.unimixins.compatfuture.CompatFutureCore'
+		attributes(
+			'FMLCorePluginContainsFMLMod': true,
+			'ForceLoadAsMod': true,
+			'FMLCorePlugin': 'io.github.legacymoddingmc.unimixins.compatfuture.CompatFutureCore'
 		)
 	}
 }
 
-jar.dependsOn shadowJar
-jar.enabled = false
+jar {
+	enabled = false
+	dependsOn shadowJar
+}

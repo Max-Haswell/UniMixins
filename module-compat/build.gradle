@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
+
 dependencies {
 	compileOnly('org.spongepowered:mixin:0.8.5')
 	shadow(project(":module-common")) {
@@ -6,17 +8,28 @@ dependencies {
 	testImplementation 'junit:junit:4.13.2'
 }
 
-archivesBaseName = archivesBaseName.replace("-1.7.10", "-compat-1.7.10")
+tasks.withType(AbstractArchiveTask).configureEach {
+	archiveBaseName.set("${project.archives_base}-compat-1.7.10")
+}
 
-apply plugin: "com.github.johnrengelman.shadow"
+minecraft {
+	injectedTags.put("VERSION", baseVersion)
+	tagReplacementFiles.add("CompatModule.java")
+}
 
+// The shadowJar (classifier "dev") is the deobfuscated dev artifact and the
+// artifact published to Maven. The release jar additionally goes through
+// RFG's reobf<task> rule (reobfShadowJar), because this module references
+// net.minecraft.crash.* classes whose names must be SRG-mapped in the
+// obfuscated production environment. The reobfuscated output keeps the
+// shadowJar's manifest (FMLCorePlugin etc.) verbatim.
 shadowJar {
+	archiveClassifier.set("dev")
 	configurations = [project.configurations.shadow]
-	classifier = ''
 	relocate 'io.github.legacymoddingmc.unimixins.common', 'io.github.legacymoddingmc.unimixins.compat.repackage.common'
 
 	manifest {
-		attributes (
+		attributes(
 			'TweakClass': 'org.spongepowered.asm.launch.MixinTweaker',
 			'FMLCorePluginContainsFMLMod': true,
 			'ForceLoadAsMod': true,
@@ -25,5 +38,11 @@ shadowJar {
 	}
 }
 
-jar.dependsOn shadowJar
-jar.enabled = false
+// Realize the rule-created reobfuscation task so it exists for wiring below.
+tasks.named("reobfShadowJar") {
+}
+
+jar {
+	enabled = false
+	dependsOn shadowJar, tasks.named("reobfShadowJar")
+}

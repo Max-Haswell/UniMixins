@@ -1,10 +1,73 @@
-include 'module-mixin'
-include 'module-compat'
-include 'module-compatfuture'
-include 'module-mixingasm'
-include 'module-spongemixins'
-include 'module-mixinbooterlegacy'
-include 'module-gtnhmixins'
-include 'module-mixinextras'
-include 'module-all'
-include 'module-common'
+pluginManagement {
+    repositories {
+        maven {
+            // RetroFuturaGradle and other GTNH plugin artifacts
+            name = 'GTNH Maven'
+            url = 'https://nexus.gtnewhorizons.com/repository/public/'
+            mavenContent {
+                includeGroupByRegex('com\\.gtnewhorizons\\..+')
+                includeGroup('com.gtnewhorizons')
+            }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+        // RFG's own runtime dependencies (ForgeGradle-era artifacts it resolves
+        // as plugin dependencies) live on these repositories.
+        maven {
+            name = 'forge'
+            url = 'https://maven.minecraftforge.net/'
+            mavenContent {
+                includeGroup('net.minecraftforge')
+                includeGroup('net.minecraftforge.srg2source')
+                includeGroup('de.oceanlabs.mcp')
+                includeGroup('cpw.mods')
+            }
+        }
+        maven {
+            name = 'eclipse'
+            url = 'https://repo.eclipse.org/content/groups/eclipse/'
+            mavenContent {
+                includeGroup('org.eclipse.jdt')
+            }
+        }
+        maven {
+            name = 'mojang'
+            url = 'https://libraries.minecraft.net/'
+            mavenContent {
+                includeGroup('com.ibm.icu')
+                includeGroup('com.mojang')
+                includeGroup('com.paulscode')
+                includeGroup('org.lwjgl.lwjgl')
+                includeGroup('tv.twitch')
+                includeGroup('net.minecraft')
+            }
+        }
+        maven {
+            name = 'fabric'
+            url = 'https://maven.fabricmc.net/'
+            mavenContent {
+                includeGroup('net.fabricmc')
+            }
+        }
+        mavenLocal()
+    }
+}
+
+plugins {
+    // Automatic Java 8 toolchain provisioning (Azul) for compilation; Gradle
+    // itself runs on the JDK 27 daemon pinned in gradle/gradle-daemon-jvm.properties.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'UniMixins'
+
+include 'module-mixin',
+        'module-compat',
+        'module-compatfuture',
+        'module-mixingasm',
+        'module-spongemixins',
+        'module-mixinbooterlegacy',
+        'module-gtnhmixins',
+        'module-mixinextras',
+        'module-all',
+        'module-common'

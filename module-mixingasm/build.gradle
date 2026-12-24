@@ -1,23 +1,36 @@
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
+
 dependencies {
-	compile project(":module-mixin")
-	compile files(tasks.getByPath(":module-mixin:shadowJarUnimix").getOutputs().getFiles().getSingleFile())
+	// compileOnly (was `compile`): the classes are provided at runtime by
+	// module-mixin via the combined -all jar / the standalone module-mixin jar.
+	compileOnly(project(":module-mixin")) {
+		transitive = false
+	}
+	compileOnly files(tasks.getByPath(":module-mixin:shadowJarUnimix").outputs.files.getSingleFile())
 	shadow(project(":module-common")) {
 		transitive = false
 	}
 }
 
-archivesBaseName = archivesBaseName.replace("-1.7.10", "-mixingasm-1.7.10")
+// Explicit task dependency so the shaded module-mixin jar exists before
+// compileJava even on a clean build (previously this ordering came only
+// implicitly from the `compile project(...)` dependency).
+tasks.named("compileJava") {
+	dependsOn ":module-mixin:shadowJarUnimix"
+}
 
-apply plugin: "com.github.johnrengelman.shadow"
+tasks.withType(AbstractArchiveTask).configureEach {
+	archiveBaseName.set("${project.archives_base}-mixingasm-1.7.10")
+}
 
 shadowJar {
-	classifier = ''
+	archiveClassifier.set("dev")
 	configurations = [project.configurations.shadow]
 
 	relocate 'io.github.legacymoddingmc.unimixins.common', 'io.github.legacymoddingmc.unimixins.mixingasm.repackage.common'
 
 	manifest {
-		attributes (
+		attributes(
 			'TweakClass': 'org.spongepowered.asm.launch.MixinTweaker',
 			'FMLCorePluginContainsFMLMod': true,
 			'ForceLoadAsMod': true,
@@ -32,12 +45,13 @@ jar {
 	enabled = false
 }
 
-// Obfuscation is unnecessary since this module does not reference Minecraft classes
-reobf.enabled = false
+// Obfuscation is unnecessary since this module does not reference Minecraft
+// classes (was: reobf.enabled = false under ForgeGradle).
 
 ext.uniVersion = version
 version += "+" + ext.extraVersion
 
 minecraft {
-    replace("@VERSION@", extraVersion)
+	injectedTags.put("VERSION", project.extraVersion)
+	tagReplacementFiles.add("MixingasmMod.java")
 }

@@ -1,5 +1,10 @@
-# This workflow will build a Java project with Gradle
-# For more information see: https://help.github.com/actions/language-and-framework-guides/building-and-testing-java-with-gradle
+# This workflow will build a Java project with Gradle.
+# The build migrated to RetroFuturaGradle (see buildscript/forge-1.7.gradle):
+# Gradle itself runs on JDK 27 (pinned in gradle/gradle-daemon-jvm.properties),
+# while compilation uses an auto-provisioned Java 8 toolchain - Minecraft
+# 1.7.10 mods must be Java 8 bytecode. Both JDKs are installed here; the
+# gradle/actions/setup-gradle action registers them as Gradle toolchain
+# installations so the daemon JVM criteria and the Java 8 toolchain resolve.
 
 name: Java CI with Gradle
 
@@ -11,16 +16,18 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         fetch-depth: 0
-    - name: Set up JDK 1.8
-      uses: actions/setup-java@v4
+    - name: Set up JDKs (8 = compilation toolchain, 27 = Gradle daemon JVM)
+      uses: actions/setup-java@v5
       with:
-        distribution: 'temurin'
-        java-version: 8
+        distribution: 'zulu'
+        java-version: |
+          8
+          27
     - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v4
+      uses: gradle/actions/setup-gradle@v5
       with:
         build-scan-publish: true
         build-scan-terms-of-use-url: "https://gradle.com/terms-of-service"
@@ -28,10 +35,10 @@ jobs:
         validate-wrappers: true
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
-    - name: Set up Gradle build
-      run: ./gradlew setupCIWorkspace
     - name: Build with Gradle (includes unit tests)
-      run: ./gradlew build
+      # No separate workspace-setup step: RetroFuturaGradle builds the
+      # deobfuscated Minecraft workspace as task dependencies of compileJava.
+      run: ./gradlew build --stacktrace
     - name: Copy artifacts to a single directory
       # Deterministic collector (see scripts/collect_artifacts.py for the
       # selection rules); replaces the old mv-by-glob shell logic.
