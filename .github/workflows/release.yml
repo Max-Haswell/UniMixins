@@ -211,7 +211,7 @@ jobs:
           found=0
           for f in build/tmp/ci/+unimixins-all-*.jar; do
             case "$f" in *-dev.jar) continue;; esac
-            cp "$f" "release-assets/UniMixins.All-${RELEASE_VERSION}.jar"
+            cp "$f" "release-assets/UniMixins.All-${RELEASE_TAG}.jar"
             found=1
           done
           [ "$found" = 1 ] || { echo "ERROR: combined -all jar not found in build/tmp/ci"; exit 1; }
