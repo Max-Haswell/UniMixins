@@ -97,7 +97,9 @@ jobs:
           # release page this fork follows). Descriptions are the commit
           # subjects, verbatim; '|' is escaped for the Markdown table.
           # IMPORTANT: commit subjects become the release descriptions,
-          # so commit subjects MUST be written in Russian.
+          # so write them in Russian as natural sentences - exactly as
+          # they should read in the table, with no category prefixes
+          # at the start (no "Fix:", no "Релизы:", etc.).
           REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
           if [ -n "${PREV_TAG}" ]; then
             RANGE="${PREV_TAG}..HEAD"
