@@ -60,7 +60,13 @@ jobs:
         parts = []
         idx = log.rfind("FAILURE: Build failed")
         if idx >= 0:
-            parts.append(log[idx:idx+12000])
+            seg = log[idx:idx+12000]
+            cut = seg.find("\n* Exception is:")
+            parts.append(seg[:cut] if cut > 0 else seg)
+            exc = seg[cut:cut+2500] if cut > 0 else ""
+            causes = [l for l in exc.splitlines() if l.strip().startswith(("Caused by", "Exception", "Error")) or "caused by" in l.lower()]
+            if causes:
+                parts.append("EXCEPTION:\n" + "\n".join(causes[:15]))
         errs = [l for l in log.splitlines() if "error:" in l][:25]
         if errs:
             parts.append("JAVAC ERRORS:\n" + "\n".join(errs))
@@ -71,7 +77,7 @@ jobs:
         for n, chunk in enumerate(chunks):
             esc = (chunk.replace("%", "%25")
                    .replace("\r", "%0D").replace("\n", "%0A"))
-            print(f"::error title=build-log {n}::{esc}")
+            print(f"::error title=buildlog{n}::{esc}")
         PYEOF
     - name: Copy artifacts to a single directory
       # Deterministic collector (see scripts/collect_artifacts.py for the
