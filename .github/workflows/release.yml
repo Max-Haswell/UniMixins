@@ -7,9 +7,10 @@
 # 2. Push a tag with the same name
 #
 # The build migrated to RetroFuturaGradle (see buildscript/forge-1.7.gradle):
-# Gradle itself runs on JDK 27 (pinned in gradle/gradle-daemon-jvm.properties),
-# while compilation uses an auto-provisioned Java 8 toolchain - Minecraft
-# 1.7.10 mods must be Java 8 bytecode. Both JDKs are installed below.
+# Gradle itself runs on JDK 25 (pinned in gradle/gradle-daemon-jvm.properties;
+# JDK 27 is not yet supported by Gradle's embedded Groovy), while compilation
+# uses an auto-provisioned Java 8 toolchain - Minecraft 1.7.10 mods must be
+# Java 8 bytecode. Both JDKs are installed below.
 
 name: Release tagged build
 

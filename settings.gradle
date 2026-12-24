@@ -55,7 +55,8 @@ pluginManagement {
 
 plugins {
     // Automatic Java 8 toolchain provisioning (Azul) for compilation; Gradle
-    // itself runs on the JDK 27 daemon pinned in gradle/gradle-daemon-jvm.properties.
+    // itself runs on the JDK 25 daemon pinned in gradle/gradle-daemon-jvm.properties
+    // (JDK 27 is not yet supported by Gradle's embedded Groovy).
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
