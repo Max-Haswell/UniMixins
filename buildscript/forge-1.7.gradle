@@ -29,6 +29,7 @@
  *    convention plugin's shadow support.
  */
 
+import org.gradle.api.attributes.Attribute
 import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
@@ -169,6 +170,54 @@ configurations {
 // selects the split jar as a whole.
 configurations.matching { it.name.startsWith("shadow") }.configureEach {
 	attributes.attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.class, LibraryElements.JAR))
+}
+
+// Dual-annotation compilation: module classes carry BOTH the 1.7.10
+// @cpw.mods.fml.common.Mod and the 1.8.9+ @net.minecraftforge.fml.common.Mod
+// (plus net.minecraftforge.fml.relauncher.IFMLLoadingPlugin and
+// common.versioning.ComparableVersion), so the same bytecode is
+// discoverable by both FML generations. Under ForgeGradle this worked
+// through a compileOnly dependency on the full Forge 1.12.2 universal jar;
+// its net.minecraft.* entries would now shadow the 1.7.10 MCP-named
+// patched Minecraft. Keep only the net.minecraftforge.* entries in a
+// stripped stub jar and expose that as compileOnly instead.
+configurations {
+	fml112Universal {
+		canBeConsumed = false
+		canBeResolved = true
+		description = "Forge 1.12.2 universal jar, stripped down to net.minecraftforge.* for dual-annotation compilation"
+	}
+}
+
+def rfgTransformedAttribute = Attribute.of("rfgDeobfuscatorTransformed", Boolean.class)
+afterEvaluate {
+	// RFG marks every resolvable mcp configuration as a deobfuscation
+	// consumer; this stub must stay byte-identical, so opt out (our
+	// afterEvaluate runs after RFG's).
+	configurations.named("fml112Universal").get().attributes.attribute(rfgTransformedAttribute, false)
+}
+
+dependencies {
+	fml112Universal "net.minecraftforge:forge:1.12.2-14.23.5.2860:universal"
+}
+
+tasks.register("stripFml112Universal", Jar) {
+	archiveBaseName.set("unimixins-fml112-stub")
+	archiveVersion.set("")
+	archiveClassifier.set("")
+	destinationDirectory.set(file("${buildDir}/fml112stub"))
+	from {
+		zipTree(configurations.named("fml112Universal").get().singleFile)
+	}
+	include "net/minecraftforge/**"
+}
+
+dependencies {
+	compileOnly(files(tasks.named("stripFml112Universal").flatMap { it.archiveFile }))
+}
+
+tasks.named("compileJava") {
+	dependsOn "stripFml112Universal"
 }
 
 // Compile with a Java 8 toolchain regardless of the JDK running Gradle
