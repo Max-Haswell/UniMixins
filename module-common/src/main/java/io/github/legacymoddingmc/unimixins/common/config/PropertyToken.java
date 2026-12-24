@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableList;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class PropertyToken {
 
@@ -78,5 +79,13 @@ public class PropertyToken {
             return comment.equals(o.comment) && key.equals(o.key) && value.equals(o.value);
         }
         return super.equals(obj);
+    }
+
+    @Override
+    public int hashCode() {
+        // Consistent with equals() above (comment, key, value). List
+        // hashCodes are implementation-independent, so the ImmutableList
+        // vs ArrayList distinction does not matter here.
+        return Objects.hash(comment, key, value);
     }
 }

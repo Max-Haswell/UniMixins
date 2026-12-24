@@ -1,20 +1,28 @@
 package io.github.legacymoddingmc.unimixins.compat;
 
-import com.google.common.collect.Lists;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinErrorHandler;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class MixinErrorHandler implements IMixinErrorHandler {
 
-    private static Map<String, List<String>> caughtMixinErrors = new HashMap<>();
+    // Written from Mixin's transformer, which can run on class-loading
+    // threads other than the main thread - hence a concurrent map with
+    // synchronized lists, and defensive copies on read.
+    private static final Map<String, List<String>> caughtMixinErrors = new ConcurrentHashMap<String, List<String>>();
 
     @Override
     public ErrorAction onPrepareError(IMixinConfig config, Throwable th, IMixinInfo mixin, ErrorAction action) {
-        for(String className : mixin.getTargetClasses()) {
-            putError(className, th);
+        if (mixin != null) {
+            for(String className : mixin.getTargetClasses()) {
+                putError(className, th);
+            }
         }
         return null;
     }
@@ -26,10 +34,24 @@ public class MixinErrorHandler implements IMixinErrorHandler {
     }
 
     private static void putError(String className, Throwable th) {
-        caughtMixinErrors.computeIfAbsent(className, (String k) -> new ArrayList<String>()).add(th.toString());
+        if (className == null || th == null) {
+            return;
+        }
+        List<String> errors = caughtMixinErrors.computeIfAbsent(className,
+                k -> Collections.synchronizedList(new ArrayList<String>()));
+        errors.add(th.toString());
     }
 
     public static List<String> getErrorsForClass(String className) {
-        return caughtMixinErrors.getOrDefault(className, Collections.EMPTY_LIST);
+        if (className == null) {
+            return Collections.emptyList();
+        }
+        List<String> errors = caughtMixinErrors.get(className);
+        if (errors == null) {
+            return Collections.emptyList();
+        }
+        synchronized (errors) {
+            return new ArrayList<String>(errors);
+        }
     }
 }

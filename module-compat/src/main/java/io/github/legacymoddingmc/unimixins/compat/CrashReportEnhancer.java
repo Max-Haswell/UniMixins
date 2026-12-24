@@ -48,14 +48,12 @@ public class CrashReportEnhancer {
             ClassInfo ci = ClassInfo.fromCache(s);
             if (ci != null) {
                 Field f = ClassInfo.class.getDeclaredField("mixins");
-                if (f != null) {
-                    f.setAccessible(true);
-                    Object value = f.get(ci);
-                    if (value instanceof Collection) {
-                        @SuppressWarnings("unchecked")
-                        Collection<IMixinInfo> mixins = (Collection<IMixinInfo>) value;
-                        return mixins;
-                    }
+                f.setAccessible(true);
+                Object value = f.get(ci);
+                if (value instanceof Collection) {
+                    @SuppressWarnings("unchecked")
+                    Collection<IMixinInfo> mixins = (Collection<IMixinInfo>) value;
+                    return mixins;
                 }
             }
         } catch (Exception e) {
@@ -86,7 +84,7 @@ public class CrashReportEnhancer {
             }
 
             category.addCrashSection(
-                    String.format("Mixin Errors in Stacktrace"),
+                    "Mixin Errors in Stacktrace",
                     msg);
         }
     }

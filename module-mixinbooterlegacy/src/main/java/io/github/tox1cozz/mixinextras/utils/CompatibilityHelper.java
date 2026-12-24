@@ -25,6 +25,13 @@ public class CompatibilityHelper {
     }
 
     public static RuntimeException makeInvalidInjectionException(InjectionInfo info, String message) {
+        if (INVALID_INJECTION_EXCEPTION_CONSTRUCTOR == null) {
+            // No suitable constructor on this Mixin variant: report that
+            // clearly instead of failing with a NullPointerException.
+            return new IllegalStateException("No (InjectionInfo, String) constructor found on "
+                    + InvalidInjectionException.class.getName()
+                    + "; cannot create descriptive injection error for: " + message);
+        }
         try {
             return INVALID_INJECTION_EXCEPTION_CONSTRUCTOR.newInstance(info, message);
         } catch (Throwable e) {

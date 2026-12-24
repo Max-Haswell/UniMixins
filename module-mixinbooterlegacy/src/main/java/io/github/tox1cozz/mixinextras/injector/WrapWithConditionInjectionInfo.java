@@ -47,6 +47,9 @@ public class WrapWithConditionInjectionInfo extends InjectionInfo {
     }
 
     private boolean isTypePoppedByInstruction(Type type, AbstractInsnNode insn) {
+        // The target instruction can be the last one in the method, in
+        // which case there is no following instruction at all.
+        if (insn == null) return false;
         switch (type.getSize()) {
             case 2:
                 return insn.getOpcode() == Opcodes.POP2;

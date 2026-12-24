@@ -1,6 +1,10 @@
 package com.gtnewhorizon.gtnhmixins.builders;
 
-import net.minecraftforge.fml.common.versioning.ComparableVersion;
+// Common abstraction (relocated into this module by shadow), NOT
+// net.minecraftforge.fml.common.versioning.ComparableVersion: that class
+// only exists on 1.8.9+ and is a compileOnly stub here, so referencing it
+// directly would throw NoClassDefFoundError on a 1.7.10 runtime.
+import io.github.legacymoddingmc.unimixins.common.abstraction.ComparableVersion;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 

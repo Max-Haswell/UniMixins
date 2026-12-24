@@ -35,9 +35,16 @@ public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
                 for (String arg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
                     if (arg.startsWith("-javaagent:")) {
                         String agent = arg.substring("-javaagent:".length());
+                        // Drop any agent options ("-javaagent:path=options"),
+                        // otherwise the File path never equals the candidate
+                        // file and the duplicate is not removed.
+                        int optionsSeparator = agent.indexOf('=');
+                        if (optionsSeparator >= 0) {
+                            agent = agent.substring(0, optionsSeparator);
+                        }
                         File agentFile = new File(agent);
                         String name = agentFile.getName();
-                        if (name.toLowerCase().contains("unimixins")) {
+                        if (name.toLowerCase(Locale.ROOT).contains("unimixins")) {
                             uniMixinsJavaAgentJars.add(agentFile);
                         }
                     }

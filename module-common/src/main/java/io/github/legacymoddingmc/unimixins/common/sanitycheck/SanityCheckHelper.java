@@ -9,6 +9,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 public class SanityCheckHelper {
 
@@ -70,7 +71,7 @@ public class SanityCheckHelper {
             String path = url.getPath();
             if(path.endsWith(".jar")) {
                 String[] components = path.split("/");
-                String name = components[components.length - 1].toLowerCase();
+                String name = components[components.length - 1].toLowerCase(Locale.ROOT);
                 if (JarPrefixMatcher.jarNameMatchesAnyPrefix(name, concerningPrefixes)) {
                     matches.add(name);
                 }

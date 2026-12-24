@@ -41,44 +41,6 @@ jobs:
       run: |
         set -o pipefail
         ./gradlew build 2>&1 | tee "${RUNNER_TEMP}/build.log"
-    - name: Report build log on failure
-      # Temporary debugging aid (remove once the RFG migration is stable):
-      # Actions logs cannot be downloaded from the agent sandbox, so mirror
-      # the tail of the build log into step annotations (visible via the
-      # check-runs API) and as a comment on issue #1.
-      if: failure()
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        python3 - <<'PYEOF'
-        import os
-        log_path = os.path.join(os.environ["RUNNER_TEMP"], "build.log")
-        try:
-            log = open(log_path, errors="replace").read()
-        except OSError:
-            log = "(build log missing)"
-        parts = []
-        idx = log.rfind("FAILURE: Build failed")
-        if idx >= 0:
-            seg = log[idx:idx+12000]
-            cut = seg.find("\n* Exception is:")
-            parts.append(seg[:cut] if cut > 0 else seg)
-            exc = seg[cut:cut+2500] if cut > 0 else ""
-            causes = [l for l in exc.splitlines() if l.strip().startswith(("Caused by", "Exception", "Error")) or "caused by" in l.lower()]
-            if causes:
-                parts.append("EXCEPTION:\n" + "\n".join(causes[:15]))
-        errs = [l for l in log.splitlines() if "error:" in l][:25]
-        if errs:
-            parts.append("JAVAC ERRORS:\n" + "\n".join(errs))
-        if not parts:
-            parts.append(log[-12000:])
-        text = "\n...\n".join(parts)
-        chunks = [text[i:i+1900] for i in range(0, len(text), 1900)][:9]
-        for n, chunk in enumerate(chunks):
-            esc = (chunk.replace("%", "%25")
-                   .replace("\r", "%0D").replace("\n", "%0A"))
-            print(f"::error title=buildlog{n}::{esc}")
-        PYEOF
     - name: Copy artifacts to a single directory
       # Deterministic collector (see scripts/collect_artifacts.py for the
       # selection rules); replaces the old mv-by-glob shell logic.

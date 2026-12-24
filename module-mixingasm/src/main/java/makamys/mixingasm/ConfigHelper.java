@@ -4,11 +4,13 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -28,17 +30,36 @@ public class ConfigHelper {
     public Path getDefaultConfigFilePath(Path relPath) throws IOException {
         String resourceRelPath = Paths.get("assets/" + MODID + "/default_config/").resolve(relPath).toString().replace('\\', '/');
         URL resourceURL = new Object() { }.getClass().getEnclosingClass().getClassLoader().getResource(resourceRelPath);
-        
+
+        if(resourceURL == null) {
+            // Missing bundled default: fail with IOException (which callers
+            // handle) instead of an uncaught NullPointerException.
+            throw new IOException("Missing default config resource: " + resourceRelPath);
+        }
+
         switch(resourceURL.getProtocol()) {
         case "jar":
             String urlString = resourceURL.getPath();
             int lastExclamation = urlString.lastIndexOf('!');
             String newURLString = urlString.substring(0, lastExclamation);
+            // NOTE: the returned path lives in a new zip FileSystem that the
+            // caller must close (see createDefaultConfigFileIfMissing).
             return FileSystems.newFileSystem(new File(URI.create(newURLString)).toPath(), null).getPath(resourceRelPath);
         case "file":
             return new File(URI.create(resourceURL.toString())).toPath();
         default:
-            return null;
+            throw new IOException("Unsupported protocol for default config resource " + resourceRelPath + ": " + resourceURL.getProtocol());
+        }
+    }
+
+    private static void closeJarFileSystemIfNeeded(Path path) {
+        try {
+            FileSystem fs = path.getFileSystem();
+            if(!"file".equals(fs.provider().getScheme())) {
+                fs.close();
+            }
+        } catch (IOException ignored) {
+            // Best effort: closing the temporary zip filesystem only.
         }
     }
     
@@ -49,39 +70,52 @@ public class ConfigHelper {
     }
     
     public boolean createDefaultConfigFileIfMissing(File configFile, boolean overwrite) {
-        Path configFolderPath = Paths.get(new File(Launch.minecraftHome, "config").getPath());
+        File minecraftHome = Launch.minecraftHome != null ? Launch.minecraftHome : new File(".");
+        Path configFolderPath = Paths.get(new File(minecraftHome, "config").getPath());
         Path configFilePath = Paths.get(configFile.getPath());
 
+        // Check containment before relativize(): relativize() throws
+        // IllegalArgumentException for paths on different roots (e.g.
+        // different Windows drives).
+        if (!configFilePath.startsWith(configFolderPath)) {
+            LOGGER.debug("Invalid argument for creating default config file: " + configFilePath
+                    + " (file is not in the config directory)");
+            return false;
+        }
+
         Path relPath = configFolderPath.relativize(configFilePath);
-        
-        if (configFilePath.startsWith(configFolderPath)) {
-            try {
-                Path defaultConfigPath = getDefaultConfigFilePath(relPath);
-                if(Files.isRegularFile(defaultConfigPath)) {
-                    if(!configFile.exists() || overwrite) {
-                        copyDefaultConfigFile(defaultConfigPath, configFile.toPath());
-                    }
-                } else if(Files.isDirectory(defaultConfigPath)) {
-                    Files.createDirectories(Paths.get(configFile.getPath()));
-                    // create contents of directory as well
-                    for(Object po : Files.walk(defaultConfigPath).toArray()) {
-                        Path destPath = configFile.toPath().resolve(
-                                defaultConfigPath.toAbsolutePath().relativize(((Path)po).toAbsolutePath()).toString());
-                        if(Files.isRegularFile((Path)po)) {
-                            if(!Files.exists(destPath) || overwrite) {
-                                copyDefaultConfigFile((Path)po, destPath);
-                            }
+
+        Path defaultConfigPath = null;
+        try {
+            defaultConfigPath = getDefaultConfigFilePath(relPath);
+            if(Files.isRegularFile(defaultConfigPath)) {
+                if(!configFile.exists() || overwrite) {
+                    copyDefaultConfigFile(defaultConfigPath, configFile.toPath());
+                }
+            } else if(Files.isDirectory(defaultConfigPath)) {
+                Files.createDirectories(Paths.get(configFile.getPath()));
+                // create contents of directory as well
+                Path[] entries;
+                try (Stream<Path> walk = Files.walk(defaultConfigPath)) {
+                    entries = walk.toArray(Path[]::new);
+                }
+                for(Path po : entries) {
+                    Path destPath = configFile.toPath().resolve(
+                            defaultConfigPath.toAbsolutePath().relativize(po.toAbsolutePath()).toString());
+                    if(Files.isRegularFile(po)) {
+                        if(!Files.exists(destPath) || overwrite) {
+                            copyDefaultConfigFile(po, destPath);
                         }
                     }
                 }
-            } catch (IOException e) {
-                LOGGER.error("Failed to create default config file for " + relPath.toString() + ": " + e.getMessage());
-                return false;
             }
-        } else {
-            LOGGER.debug("Invalid argument for creating default config file: " + relPath.toString()
-                    + " (file is not in the config directory)");
+        } catch (IOException e) {
+            LOGGER.error("Failed to create default config file for " + relPath.toString() + ": " + e.getMessage());
             return false;
+        } finally {
+            if(defaultConfigPath != null) {
+                closeJarFileSystemIfNeeded(defaultConfigPath);
+            }
         }
         return true;
     }

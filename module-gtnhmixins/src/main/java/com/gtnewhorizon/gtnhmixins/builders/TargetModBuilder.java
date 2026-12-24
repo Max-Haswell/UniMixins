@@ -1,11 +1,11 @@
 package com.gtnewhorizon.gtnhmixins.builders;
 
+import com.gtnewhorizon.gtnhmixins.GTNHMixins;
 import com.gtnewhorizon.gtnhmixins.builders.IBaseTransformer.Phase;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.service.MixinService;
 
 import javax.annotation.Nonnull;
-import java.io.IOException;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -149,7 +149,13 @@ public class TargetModBuilder implements ITargetMod {
                     foundTargetClass = true;
                     return true;
                 }
-            } catch (ClassNotFoundException | IOException ignored) {}
+            } catch (Exception e) {
+                // Absent class (ClassNotFound/IOException) is the expected
+                // "mod not present" case; anything else (malformed class,
+                // failing user predicate) must not abort the calling mod's
+                // mixin loading either - treat the target as absent.
+                GTNHMixins.LOGGER.debug("Failed to probe target class {}; treating target mod as absent", this.targetClass, e);
+            }
         }
         return false;
     }

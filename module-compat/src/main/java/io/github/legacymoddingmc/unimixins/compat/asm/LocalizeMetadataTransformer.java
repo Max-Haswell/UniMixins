@@ -188,8 +188,12 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
         }
 
         private static String russianDescriptionFor(Object metadata) throws Exception {
-            Field modIdField = metadata.getClass().getField("modId");
-            Object modIdObj = modIdField.get(metadata);
+            Field idField = modIdField;
+            if (idField == null) {
+                idField = metadata.getClass().getField("modId");
+                modIdField = idField;
+            }
+            Object modIdObj = idField.get(metadata);
             if (!(modIdObj instanceof String)) {
                 return null;
             }
@@ -197,7 +201,12 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
 
             String version = "";
             try {
-                Object versionObj = metadata.getClass().getField("version").get(metadata);
+                Field verField = versionField;
+                if (verField == null) {
+                    verField = metadata.getClass().getField("version");
+                    versionField = verField;
+                }
+                Object versionObj = verField.get(metadata);
                 if (versionObj instanceof String) {
                     version = (String) versionObj;
                 }
