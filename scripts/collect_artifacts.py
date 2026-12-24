@@ -11,6 +11,9 @@ that logic exactly:
     included in the main directory in *addition* to their obfuscated
     counterparts (the original shell moved them out, deleted the other dev
     jars, then moved these back in);
+  * *-all.jar are excluded (the shadow plugin's default classifier; the
+    combined UniMixins jar is "+unimixins-all-..." and never ends in
+    "-all.jar");
   * *-common-*.jar are excluded from the main directory (they are internal
     and shadowed into the other modules);
   * everything else goes to the main directory.
@@ -33,6 +36,11 @@ def classify(jar_name):
     if jar_name.endswith("-dev.jar"):
         if "-all-" in jar_name or "-compat-" in jar_name:
             return "main"
+        return "exclude"
+    if jar_name.endswith("-all.jar"):
+        # Shadow plugin default-classifier output (bundles the runtime
+        # classpath incl. Minecraft); never a release artifact. The
+        # combined jar is "+unimixins-all-<mcversion>-<version>.jar".
         return "exclude"
     if "-common-" in jar_name:
         return "exclude"

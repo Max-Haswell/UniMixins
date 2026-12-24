@@ -227,6 +227,14 @@ flavors.each {
 // classes (was: reobf.enabled = false under ForgeGradle); the flavor
 // shadowJar tasks above are the release artifacts.
 
+// The shadow plugin's default shadowJar task is not used here (the flavor
+// tasks above are the artifacts); left enabled it would bundle the whole
+// runtime classpath - including Minecraft itself - into a stray
+// "+unimixins-mixin-...-all.jar". Disable it.
+tasks.named("shadowJar") {
+	enabled = false
+}
+
 minecraft {
 	injectedTags.put("VERSION", baseVersion)
 	tagReplacementFiles.add("MixinModule.java")

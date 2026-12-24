@@ -45,6 +45,15 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual("main",
                          collect_artifacts.classify("+unimixins-compatfuture-1.7.10.jar"))
 
+    def test_shadow_default_all_jars_excluded(self):
+        # Shadow plugin default classifier output must never be collected
+        # (it bundles the runtime classpath incl. Minecraft).
+        self.assertEqual("exclude",
+                         collect_artifacts.classify("+unimixins-mixin-1.7.10-all.jar"))
+        # ...while the real combined jar does not end in "-all.jar".
+        self.assertEqual("main",
+                         collect_artifacts.classify("+unimixins-all-1.7.10.jar"))
+
 
 class CollectTest(unittest.TestCase):
     def _make_jars(self, root, module_files):

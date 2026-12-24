@@ -12,3 +12,10 @@ dependencies {
 // classes; the plain RFG jar (classifier "dev") is the release artifact for
 // this module (it is embedded into the other jars and excluded from
 // releases by scripts/collect_artifacts.py).
+
+// The shadow plugin's default shadowJar task is not used here; left enabled
+// it would bundle the whole runtime classpath (including Minecraft) into a
+// stray "-all.jar". Disable it.
+tasks.named("shadowJar") {
+	enabled = false
+}
