@@ -92,20 +92,41 @@ jobs:
             if [ "$t" != "$RELEASE_TAG" ] && [ "$n" -gt "$prev_num" ]; then prev_num=$n; fi
           done
           if [ "$prev_num" -gt 0 ]; then PREV_TAG="v${prev_num}"; else PREV_TAG=""; fi
+          # Release notes format: a table of changes with commit links,
+          # followed by installation steps (same layout as the reference
+          # release page this fork follows). Descriptions are the commit
+          # subjects, verbatim; '|' is escaped for the Markdown table.
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
+          if [ -n "${PREV_TAG}" ]; then
+            RANGE="${PREV_TAG}..HEAD"
+          else
+            RANGE="HEAD"
+          fi
           {
-            echo "## UniMixins-All - ${RELEASE_TAG}"
+            echo "## Внесённые изменения"
             echo ""
-            echo "Автоматический релиз из коммита ${GITHUB_SHA}."
-            echo ""
-            if [ -n "${PREV_TAG}" ]; then
-              echo "### Изменения с ${PREV_TAG}"
-              echo ""
-              git log --oneline "${PREV_TAG}..HEAD" | head -100 | sed 's/^/- /'
-            else
-              echo "### Изменения"
-              echo ""
-              git log --oneline -100 | sed 's/^/- /'
+            echo "| # | Описание изменения | Коммит |"
+            echo "|---:|---|---|"
+            row=0
+            while IFS="$(printf '\t')" read -r full subject; do
+              [ -n "${full}" ] || continue
+              row=$((row + 1))
+              short=$(printf '%s' "${full}" | cut -c1-7)
+              desc=$(printf '%s' "${subject}" | sed 's/|/\\|/g')
+              printf '| %s | %s | [%s](%s/commit/%s) |\n' "${row}" "${desc}" "${short}" "${REPO_URL}" "${full}"
+            done < <(git log --format='%H%x09%s' "${RANGE}" | head -100)
+            if [ "${row}" -eq 0 ]; then
+              short=$(git rev-parse --short=7 HEAD)
+              full=$(git rev-parse HEAD)
+              printf '| 1 | Автоматический релиз из коммита `%s` | [%s](%s/commit/%s) |\n' "${short}" "${short}" "${REPO_URL}" "${full}"
             fi
+            echo ""
+            echo "## Установка"
+            echo ""
+            echo "1. Установите Minecraft 1.7.10 и совместимый Forge (рекомендуется Forge 10.13.4.1614)."
+            echo "2. Поместите \`UniMixins.All-${RELEASE_TAG}.jar\` в папку \`mods\`. Отдельный серверный JAR не требуется — этот же файл подходит для клиента и сервера."
+            echo "3. Удалите предыдущие версии **UniMixins**, если они имеются."
+            echo "4. Не ставьте рядом отдельные Mixin, MixinBooterLegacy, SpongeMixins, GTNHMixins, Mixingasm или GasStation — нужные модули уже включены в этот JAR, дубли приведут к конфликту."
           } > /tmp/changelog.md
           echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
           echo "RELEASE_VERSION=${RELEASE_VERSION}" >> "$GITHUB_ENV"
