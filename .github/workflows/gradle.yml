@@ -38,7 +38,27 @@ jobs:
     - name: Build with Gradle (includes unit tests)
       # No separate workspace-setup step: RetroFuturaGradle builds the
       # deobfuscated Minecraft workspace as task dependencies of compileJava.
-      run: ./gradlew build --stacktrace
+      run: |
+        set -o pipefail
+        ./gradlew build --stacktrace 2>&1 | tee "${RUNNER_TEMP}/build.log"
+    - name: Report build log on failure
+      # Temporary debugging aid (remove once the RFG migration is stable):
+      # Actions logs cannot be downloaded from the agent sandbox, so mirror
+      # the tail of the build log into issue #1 and the step summary.
+      if: failure()
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        {
+          echo "## Build failed"
+          echo "Run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          echo "Commit: ${GITHUB_SHA}"
+          echo '```'
+          tail -c 45000 "${RUNNER_TEMP}/build.log"
+          echo '```'
+        } > "${RUNNER_TEMP}/report.md"
+        cat "${RUNNER_TEMP}/report.md" >> "$GITHUB_STEP_SUMMARY"
+        gh issue comment 1 --body-file "${RUNNER_TEMP}/report.md" || true
     - name: Copy artifacts to a single directory
       # Deterministic collector (see scripts/collect_artifacts.py for the
       # selection rules); replaces the old mv-by-glob shell logic.
