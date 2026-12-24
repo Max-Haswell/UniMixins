@@ -83,6 +83,22 @@ jobs:
       # Deterministic collector (see scripts/collect_artifacts.py for the
       # selection rules); replaces the old mv-by-glob shell logic.
       run: python3 scripts/collect_artifacts.py
+    - name: Sanity-check combined jar contents
+      # The -all jar must contain only UniMixins/module classes: no bundled
+      # Minecraft itself. Report sizes and minecraft-entry counts as an
+      # annotation so they are visible without downloading artifacts.
+      run: |
+        python3 - <<'PYEOF'
+        import glob, os, zipfile
+        lines = []
+        for path in sorted(glob.glob("build/tmp/ci/*.jar")):
+            with zipfile.ZipFile(path) as z:
+                names = z.namelist()
+            mc = sum(1 for n in names if n.startswith("net/minecraft/"))
+            lines.append(f"{os.path.basename(path)}: {os.path.getsize(path)} bytes, {len(names)} entries, {mc} minecraft entries")
+        text = "; ".join(lines).replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
+        print(f"::warning title=artifact-contents::{text}")
+        PYEOF
     - uses: actions/upload-artifact@v4
       with:
         name: Package
