@@ -33,10 +33,21 @@ import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JvmVendorSpec
 
-apply plugin: 'java-library'
+// Plain 'java', not 'java-library': the library plugin splits producer
+// variants into classes/resources directories, which makes project
+// dependencies consumed through the custom 'shadow' configuration below
+// ambiguous to RFG's attribute matching (rfgDeobfuscatorTransformed).
+// These modules predate the api/implementation split and do not need it.
+apply plugin: 'java'
 apply plugin: 'com.gtnewhorizons.retrofuturagradle'
 apply plugin: 'com.gradleup.shadow'
 apply plugin: 'maven-publish'
+
+// Artifacts are published explicitly (see root build.gradle); do not also
+// register a shadow variant on the java component.
+extensions.configure(com.github.jengelman.gradle.plugins.shadow.ShadowExtension) {
+	addShadowVariantIntoJavaComponent.set(false)
+}
 
 ext.publishDir = project.multiproject_structure.toBoolean() ? "${projectDir}/../publish" : "${rootDir}/publish"
 
