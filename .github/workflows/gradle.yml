@@ -40,7 +40,7 @@ jobs:
       # deobfuscated Minecraft workspace as task dependencies of compileJava.
       run: |
         set -o pipefail
-        ./gradlew build --stacktrace 2>&1 | tee "${RUNNER_TEMP}/build.log"
+        ./gradlew build 2>&1 | tee "${RUNNER_TEMP}/build.log"
     - name: Report build log on failure
       # Temporary debugging aid (remove once the RFG migration is stable):
       # Actions logs cannot be downloaded from the agent sandbox, so mirror
