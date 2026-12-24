@@ -57,7 +57,14 @@ public final class MixinModidDecorator {
 
     private static Map<String, String> createJarNameToModidMap() {
         Map<String, String> map = new HashMap<>();
-        for (URL url : Collections.list(Launch.classLoader.getResources("mcmod.info"))) {
+        Enumeration<URL> resources;
+        try {
+            resources = Collections.list(Launch.classLoader.getResources("mcmod.info"));
+        } catch (java.io.IOException e) {
+            logger.warn("Failed to enumerate mcmod.info resources, mod names will not be shown in errors.", e);
+            return map;
+        }
+        for (URL url : resources) {
             String fileName = getJarNameFromResourceUrl(url);
             if (fileName != null) {
                 try {
