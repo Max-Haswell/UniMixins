@@ -64,11 +64,69 @@ jobs:
       - name: Build with Gradle (includes unit tests)
         # No separate workspace-setup step: RetroFuturaGradle builds the
         # deobfuscated Minecraft workspace as task dependencies of compileJava.
-        run: ./gradlew build --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew build --stacktrace 2>&1 | tee "${RUNNER_TEMP}/build.log"
+      - name: Report build log on failure
+        # Temporary debugging aid (remove once the RFG migration is stable):
+        # Actions logs cannot be downloaded from the agent sandbox, so mirror
+        # the FAILURE section into step annotations (visible via the
+        # check-runs API). Same step as in gradle.yml.
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PYEOF'
+          import os
+          log_path = os.path.join(os.environ["RUNNER_TEMP"], "build.log")
+          try:
+              log = open(log_path, errors="replace").read()
+          except OSError:
+              log = "(build log missing)"
+          parts = []
+          idx = log.rfind("FAILURE: Build failed")
+          if idx < 0:
+              idx = log.rfind("FAILURE:")
+          if idx >= 0:
+              seg = log[idx:idx+12000]
+              cut = seg.find("\n* Exception is:")
+              parts.append(seg[:cut] if cut > 0 else seg)
+              exc = seg[cut:cut+2500] if cut > 0 else ""
+              causes = [l for l in exc.splitlines() if l.strip().startswith(("Caused by", "Exception", "Error")) or "caused by" in l.lower()]
+              if causes:
+                  parts.append("EXCEPTION:\n" + "\n".join(causes[:15]))
+          errs = [l for l in log.splitlines() if "error:" in l][:25]
+          if errs:
+              parts.append("JAVAC ERRORS:\n" + "\n".join(errs))
+          if not parts:
+              parts.append(log[-12000:])
+          text = "\n...\n".join(parts)
+          chunks = [text[i:i+1900] for i in range(0, len(text), 1900)][:9]
+          for n, chunk in enumerate(chunks):
+              esc = (chunk.replace("%", "%25")
+                     .replace("\r", "%0D").replace("\n", "%0A"))
+              print(f"::error title=buildlog{n}::{esc}")
+          PYEOF
       - name: Copy artifacts to a single directory
         # Deterministic collector (see scripts/collect_artifacts.py for the
         # selection rules); replaces the old mv-by-glob shell logic.
         run: python3 scripts/collect_artifacts.py
+      - name: Sanity-check combined jar contents
+        # The -all jar must contain only UniMixins/module classes: no bundled
+        # Minecraft itself. Report sizes and minecraft-entry counts as an
+        # annotation. Same step as in gradle.yml.
+        run: |
+          python3 - <<'PYEOF'
+          import glob, os, zipfile
+          lines = []
+          for path in sorted(glob.glob("build/tmp/ci/*.jar")):
+              with zipfile.ZipFile(path) as z:
+                  names = z.namelist()
+              mc = sum(1 for n in names if n.startswith("net/minecraft/"))
+              lines.append(f"{os.path.basename(path)}: {os.path.getsize(path)} bytes, {len(names)} entries, {mc} minecraft entries")
+          text = "; ".join(lines).replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
+          print(f"::warning title=artifact-contents::{text}")
+          PYEOF
       - uses: actions/upload-artifact@v4
         with:
           name: Package
