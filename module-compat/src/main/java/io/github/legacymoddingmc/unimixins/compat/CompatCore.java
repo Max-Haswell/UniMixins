@@ -2,7 +2,6 @@ package io.github.legacymoddingmc.unimixins.compat;
 
 import java.util.*;
 
-import cpw.mods.fml.relauncher.FMLRelaunchLog;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin.MCVersion;
 import io.github.legacymoddingmc.unimixins.common.config.ConfigUtil;
@@ -101,11 +100,18 @@ public class CompatCore implements IFMLLoadingPlugin {
         private static void setFmlLoggerToVerbose() {
             Logger fmlLog;
             try {
-                fmlLog = FMLRelaunchLog.log.getLogger();
-                if (!(fmlLog instanceof org.apache.logging.log4j.core.Logger)) {
+                // Accessed reflectively on purpose: FMLRelaunchLog is a cpw
+                // (1.7.10) class that does not exist on 1.8.9+. A direct
+                // symbolic reference can fail class verification before any
+                // catch block runs (upstream issue: compat breaking on 1.8+).
+                Object relauncherLog = Class.forName("cpw.mods.fml.relauncher.FMLRelaunchLog")
+                        .getField("log").get(null);
+                Object loggerObj = relauncherLog.getClass().getMethod("getLogger").invoke(relauncherLog);
+                if (!(loggerObj instanceof org.apache.logging.log4j.core.Logger)) {
                     return;
                 }
-            } catch (NoClassDefFoundError e) {
+                fmlLog = (Logger) loggerObj;
+            } catch (Throwable e) {
                 return;
             }
 
