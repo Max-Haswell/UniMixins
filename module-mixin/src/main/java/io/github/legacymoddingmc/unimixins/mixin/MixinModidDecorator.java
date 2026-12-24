@@ -57,7 +57,7 @@ public final class MixinModidDecorator {
 
     private static Map<String, String> createJarNameToModidMap() {
         Map<String, String> map = new HashMap<>();
-        Enumeration<URL> resources;
+        List<URL> resources;
         try {
             resources = Collections.list(Launch.classLoader.getResources("mcmod.info"));
         } catch (java.io.IOException e) {
