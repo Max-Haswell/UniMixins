@@ -28,8 +28,19 @@ def getJarTaskName(name, classifier) {
 	}
 }
 
+// TaskProvider for a module jar task WITHOUT realizing it: realizing
+// another project's tasks from within this project's configuration actions
+// trips Gradle 9's re-entrancy guard ("NamedDomainObjectProvider.configure
+// on task set cannot be executed in the current context"), because plugin
+// configure actions of the foreign project would run nested inside ours.
+def getModuleJarTask(name, classifier = '') {
+	def parts = getJarTaskName(name, classifier).split(':')
+	return project(parts[1]).tasks.named(parts[2])
+}
+
 def getModuleJar(name, classifier = '') {
-	return tasks.getByPath(getJarTaskName(name, classifier)).outputs.files.getSingleFile()
+	// Execution-time only (called from doLast blocks).
+	return getModuleJarTask(name, classifier).get().outputs.files.getSingleFile()
 }
 
 def getModuleJars(classifier = '') {
@@ -74,7 +85,7 @@ task createMergedMcmodInfo() {
 		return file("build/tmp/mcmod.info")
 	}
 
-	moduleNames.each { dependsOn tasks.getByPath(":${it}:build") }
+	moduleNames.each { dependsOn project(":${it}").tasks.named("build") }
 }
 
 task createEmbeddedCorePluginsFile() {
@@ -86,7 +97,7 @@ task createEmbeddedCorePluginsFile() {
 		return file(path)
 	}
 
-	moduleNames.each { dependsOn tasks.getByPath(":${it}:build") }
+	moduleNames.each { dependsOn project(":${it}").tasks.named("build") }
 }
 
 task createMergedAnnotationProcessorConfig() {
@@ -126,16 +137,16 @@ tasks.withType(ShadowJar).configureEach { t ->
 
 		(["module-common"] + moduleNames).each {
 			def modName = it
-			def j = getModuleJar(modName, t.archiveClassifier.get())
-			into ""
-			from(zipTree(j)) {
+			def jarTask = getModuleJarTask(modName, t.archiveClassifier.get())
+			dependsOn jarTask
+			from(zipTree(jarTask.flatMap { it.archiveFile })) {
 				exclude 'mcmod.info'
 				exclude 'META-INF/MANIFEST.MF'
 				exclude 'CREDITS', 'LICENSE*', 'README*'
 				exclude 'META-INF/services/javax.annotation.processing.Processor'
 				into("")
 			}
-			from(zipTree(j)) {
+			from(zipTree(jarTask.flatMap { it.archiveFile })) {
 				include 'CREDITS', 'LICENSE*', 'README*'
 				into("META-INF/licenses/${modName}")
 			}
@@ -182,8 +193,9 @@ task sourcesJar(type: ShadowJar) {
 	archiveClassifier.set('sources')
 
 	moduleNames.each {
-		def j = getModuleJar(it, 'sources')
-		from(zipTree(j)) {
+		def jarTask = getModuleJarTask(it, 'sources')
+		dependsOn jarTask
+		from(zipTree(jarTask.flatMap { it.archiveFile })) {
 			exclude 'mcmod.info'
 			exclude 'META-INF/MANIFEST.MF'
 			exclude 'CREDITS', 'LICENSE*', 'README*'
@@ -198,7 +210,7 @@ task sourcesJar(type: ShadowJar) {
 }
 
 tasks.named("clean") {
-	moduleNames.each { dependsOn tasks.getByPath(":${it}:clean") }
+	moduleNames.each { dependsOn project(":${it}").tasks.named("clean") }
 }
 
 // Obfuscation of the combined jar is unnecessary: the embedded module jars

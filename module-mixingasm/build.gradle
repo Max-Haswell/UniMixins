@@ -1,12 +1,17 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
+// Provider for module-mixin's shaded jar, without realizing its tasks
+// (realizing another project's tasks during configuration trips Gradle 9's
+// re-entrancy guard; see module-all/build.gradle).
+def mixinJarTask = project(":module-mixin").tasks.named("shadowJarUnimix")
+
 dependencies {
 	// compileOnly (was `compile`): the classes are provided at runtime by
 	// module-mixin via the combined -all jar / the standalone module-mixin jar.
 	compileOnly(project(":module-mixin")) {
 		transitive = false
 	}
-	compileOnly files(tasks.getByPath(":module-mixin:shadowJarUnimix").outputs.files.getSingleFile())
+	compileOnly files(mixinJarTask.flatMap { it.archiveFile })
 	shadow(project(":module-common")) {
 		transitive = false
 	}
@@ -16,7 +21,7 @@ dependencies {
 // compileJava even on a clean build (previously this ordering came only
 // implicitly from the `compile project(...)` dependency).
 tasks.named("compileJava") {
-	dependsOn ":module-mixin:shadowJarUnimix"
+	dependsOn mixinJarTask
 }
 
 tasks.withType(AbstractArchiveTask).configureEach {
