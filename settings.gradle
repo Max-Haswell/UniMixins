@@ -62,7 +62,12 @@ plugins {
 
 rootProject.name = 'UniMixins'
 
-include 'module-mixin',
+// Evaluation order matters: module-all (and module-mixingasm) resolve other
+// modules' task outputs while they are being configured, so dependencies
+// must be evaluated first (Gradle 9 forbids realizing another project's
+// tasks while that project has not been evaluated yet).
+include 'module-common',
+        'module-mixin',
         'module-compat',
         'module-compatfuture',
         'module-mixingasm',
@@ -70,5 +75,4 @@ include 'module-mixin',
         'module-mixinbooterlegacy',
         'module-gtnhmixins',
         'module-mixinextras',
-        'module-all',
-        'module-common'
+        'module-all'
