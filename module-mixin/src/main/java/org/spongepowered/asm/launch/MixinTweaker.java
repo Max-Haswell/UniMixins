@@ -3,6 +3,8 @@ package org.spongepowered.asm.launch;
 import java.io.File;
 import java.util.List;
 
+import org.spongepowered.asm.launch.platform.CommandLineOptions;
+
 import net.minecraft.launchwrapper.ITweaker;
 import net.minecraft.launchwrapper.Launch;
 import net.minecraft.launchwrapper.LaunchClassLoader;
