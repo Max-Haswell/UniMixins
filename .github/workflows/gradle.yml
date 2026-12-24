@@ -44,21 +44,34 @@ jobs:
     - name: Report build log on failure
       # Temporary debugging aid (remove once the RFG migration is stable):
       # Actions logs cannot be downloaded from the agent sandbox, so mirror
-      # the tail of the build log into issue #1 and the step summary.
+      # the tail of the build log into step annotations (visible via the
+      # check-runs API) and as a comment on issue #1.
       if: failure()
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        {
-          echo "## Build failed"
-          echo "Run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          echo "Commit: ${GITHUB_SHA}"
-          echo '```'
-          tail -c 45000 "${RUNNER_TEMP}/build.log"
-          echo '```'
-        } > "${RUNNER_TEMP}/report.md"
-        cat "${RUNNER_TEMP}/report.md" >> "$GITHUB_STEP_SUMMARY"
-        gh issue comment 1 --body-file "${RUNNER_TEMP}/report.md" || true
+        python3 - <<'PYEOF'
+        import json, os, subprocess
+        log_path = os.path.join(os.environ["RUNNER_TEMP"], "build.log")
+        try:
+            log = open(log_path, errors="replace").read()
+        except OSError:
+            log = "(build log missing)"
+        tail = log[-25000:]
+        for i in range(0, len(tail), 1200):
+            chunk = (tail[i:i+1200].replace("%", "%25")
+                     .replace("\r", "%0D").replace("\n", "%0A"))
+            print(f"::error title=build-log part {i//1200}::{chunk}")
+        body = ("## Build failed\nRun: https://github.com/"
+                + os.environ["GITHUB_REPOSITORY"] + "/actions/runs/"
+                + os.environ["GITHUB_RUN_ID"] + "\n\n```\n" + log[-45000:] + "\n```")
+        payload_path = os.path.join(os.environ["RUNNER_TEMP"], "payload.json")
+        with open(payload_path, "w") as f:
+            json.dump({"body": body}, f)
+        subprocess.run(["gh", "api", "--method", "POST",
+                        "repos/" + os.environ["GITHUB_REPOSITORY"] + "/issues/1/comments",
+                        "--input", payload_path], check=False)
+        PYEOF
     - name: Copy artifacts to a single directory
       # Deterministic collector (see scripts/collect_artifacts.py for the
       # selection rules); replaces the old mv-by-glob shell logic.
