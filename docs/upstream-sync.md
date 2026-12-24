@@ -65,7 +65,7 @@ python3 scripts/check_unimixins_release.py
 
    ```sh
    python3 -m unittest discover -s scripts
-   JAVA_HOME=/path/to/jdk8 ./gradlew build   # includes the unit tests
+   ./gradlew build   # JDK 25 daemon + Java 8 toolchain, includes the unit tests
    ```
 
    Then run through the manual test mods in [testing.md](testing.md)
