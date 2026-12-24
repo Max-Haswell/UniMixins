@@ -8,6 +8,10 @@ tasks.withType(AbstractArchiveTask).configureEach {
 // The order of these determines the order embedded core plugins get initialized in
 ext.moduleNames = ["module-mixin", "module-compat", "module-mixingasm", "module-spongemixins", "module-mixinbooterlegacy", "module-gtnhmixins", "module-mixinextras"]
 
+// This build script resolves other modules' tasks by name; ensure those
+// projects are evaluated first (tasks.named() does not evaluate them).
+(moduleNames + ["module-common"]).each { evaluationDependsOn(":${it}") }
+
 // Release ('') and dev jars of the embedded modules: since the RFG migration
 // the deobfuscated shadowJar carries classifier "dev" and doubles as the
 // release jar for every module without Minecraft references. module-compat

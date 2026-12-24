@@ -3,6 +3,7 @@ import org.gradle.api.tasks.bundling.AbstractArchiveTask
 // Provider for module-mixin's shaded jar, without realizing its tasks
 // (realizing another project's tasks during configuration trips Gradle 9's
 // re-entrancy guard; see module-all/build.gradle).
+evaluationDependsOn(":module-mixin")
 def mixinJarTask = project(":module-mixin").tasks.named("shadowJarUnimix")
 
 dependencies {
