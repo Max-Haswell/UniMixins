@@ -24,6 +24,10 @@ public class CompatCore implements IFMLLoadingPlugin {
 
         ConfigUtil.load(CompatConfig.class);
 
+        // Registered early as well: MetadataCollection is first loaded during
+        // mod discovery, which happens after coremod instantiation.
+        Launch.classLoader.registerTransformer(relativeClassName("asm.LocalizeMetadataTransformer"));
+
         if(CompatConfig.enableRemapper) {
             // We register the transformer this way to register it as early as possible.
             Launch.classLoader.registerTransformer(relativeClassName("asm.ASMRemapperTransformer"));

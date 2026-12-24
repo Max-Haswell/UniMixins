@@ -107,6 +107,10 @@ flavors.each {
 		exclude 'org/spongepowered/asm/bridge/RemapperAdapter.class'
 		exclude 'org/spongepowered/asm/bridge/RemapperAdapterFML.class'
 
+		// Replaced by UniMixins' own tweaker (src/main/java/org/spongepowered/asm/launch/MixinTweaker.java),
+		// which defers bootstrap initialisation from the constructor to acceptOptions()
+		exclude 'org/spongepowered/asm/launch/MixinTweaker.class'
+
 		// Exclude stuff that's compiled for Java 16
 
 		exclude 'org/spongepowered/asm/service/modlauncher/*'

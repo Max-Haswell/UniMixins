@@ -83,6 +83,7 @@ task createMergedMcmodInfo() {
 				  version: baseVersion,
 				  mcversion: "1.7.10",
 				  url: project_url,
+				  logoFile: "textures/logo.png",
 				  authorList: ["makamys"],
 			  ]
 		] + mergedJson
