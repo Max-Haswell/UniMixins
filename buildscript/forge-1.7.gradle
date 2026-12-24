@@ -29,6 +29,7 @@
  *    convention plugin's shadow support.
  */
 
+import org.gradle.api.attributes.LibraryElements
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JvmVendorSpec
@@ -156,6 +157,18 @@ configurations {
 	runtimeClasspath.extendsFrom(shadow)
 	testCompileClasspath.extendsFrom(shadow)
 	testRuntimeClasspath.extendsFrom(shadow)
+}
+
+// Custom shadow-family configurations (this project's 'shadow' plus the
+// per-flavor ones created in module-mixin/module-mixinextras) consume
+// project dependencies, but unlike the java plugin's own classpaths they
+// carry no variant discriminator: RFG marks them as mcp/transformed
+// consumers, which otherwise leaves Gradle unable to choose between a
+// producer's classes/resources split variants. Requesting
+// libraryelements=jar - as the java plugin does for its classpaths -
+// selects the split jar as a whole.
+configurations.matching { it.name.startsWith("shadow") }.configureEach {
+	attributes.attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.class, LibraryElements.JAR))
 }
 
 // Compile with a Java 8 toolchain regardless of the JDK running Gradle
