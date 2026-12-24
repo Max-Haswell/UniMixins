@@ -6,57 +6,60 @@ import java.util.List;
 import org.spongepowered.asm.launch.platform.CommandLineOptions;
 
 import net.minecraft.launchwrapper.ITweaker;
-import net.minecraft.launchwrapper.Launch;
 import net.minecraft.launchwrapper.LaunchClassLoader;
 
 /**
- * UniMixins replacement for the upstream {@code MixinTweaker}.
+ * UniMixins replacement for the upstream {@code MixinTweaker} (same fully
+ * qualified name, so the manifest {@code TweakClass} and Mixin's container
+ * detection are unchanged; the upstream class is excluded from the flavor
+ * mixin jars in {@code module-mixin/build.gradle}).
  * <p>
- * The upstream tweaker calls {@link MixinBootstrap#start()} from its
- * constructor. {@code start()} initialises the Mixin service
- * ({@code MixinService.getService().init()}), and
- * {@code MixinServiceLaunchWrapper.init()} logs
- * "MixinBootstrap.doInit() called during a tweak constructor!" when the
- * {@code Launch.launch} frame is within the top few stack frames - which
- * depends on how shallow the launcher's tweak-instantiation stack is
- * (e.g. RetroFuturaBootstrap instantiates tweakers with far fewer
- * intermediate frames than vanilla LaunchWrapper's reflective
- * {@code Class.newInstance()} path, so the error fires there even though
- * the same code is silent under vanilla launchers).
+ * Why this class exists: {@code MixinServiceLaunchWrapper.init()} logs
+ * "MixinBootstrap.doInit() called during a tweak constructor!" whenever
+ * {@code findInStackTrace("net.minecraft.launchwrapper.Launch", "launch")}
+ * returns a value {@code < 4}. That helper returns {@code 0} outright when
+ * the current thread is not named {@code "main"} - and RetroFuturaBootstrap
+ * runs the game on a thread named {@code "RFB-Main"}. The result is a false
+ * positive on every RFB launch even when {@code doInit()} is called from
+ * the perfectly correct place ({@link #acceptOptions}).
  * <p>
- * Starting the bootstrap from {@link #acceptOptions} instead - the
- * lifecycle point {@code doInit()} was designed for - removes the cause
- * rather than the symptom. The one thing that must still happen during
- * construction is registering {@code EnvironmentStateTweaker} in the
- * "TweakClasses" blackboard list, exactly what
- * {@code MixinServiceLaunchWrapper.init()} would have done: LaunchWrapper
- * is still iterating that list while tweakers are being constructed, so
- * the state tweaker appended here is picked up by the same loop.
+ * Two things follow from the launch lifecycle:
+ * <ul>
+ * <li>The constructor must not mutate the {@code TweakClasses} blackboard
+ * list: RFB iterates that list with an explicit {@code Iterator} and calls
+ * {@code Iterator.remove()} right after constructing each tweaker, so any
+ * structural modification during construction throws
+ * {@link java.util.ConcurrentModificationException}. (Upstream never adds
+ * to the list from the constructor either - {@code start()} does not call
+ * {@code service.init()}; the {@code EnvironmentStateTweaker} registration
+ * happens inside {@code doInit()}'s {@code service.init()} call, which the
+ * launchers' outer tweak loop then picks up.)</li>
+ * <li>For the duration of {@code doInit()} the launch thread is temporarily
+ * renamed back to {@code "main"}, so the guard evaluates the real stack
+ * instead of short-circuiting to {@code 0}. The original name is restored
+ * afterwards.</li>
+ * </ul>
  */
 public class MixinTweaker implements ITweaker {
 
-    private static final String BLACKBOARD_KEY_TWEAKCLASSES = "TweakClasses";
-    private static final String STATE_TWEAKER = "org.spongepowered.asm.mixin.EnvironmentStateTweaker";
-
     public MixinTweaker() {
-        // Register the environment state tweaker now (it must be in the
-        // tweak list before LaunchWrapper finishes instantiating tweakers),
-        // but defer the actual bootstrap/service initialisation to
-        // acceptOptions() - see class javadoc.
-        Object tweakClassesObj = Launch.blackboard.get(BLACKBOARD_KEY_TWEAKCLASSES);
-        if (tweakClassesObj instanceof List) {
-            @SuppressWarnings("unchecked")
-            List<String> tweakClasses = (List<String>) tweakClassesObj;
-            if (!tweakClasses.contains(STATE_TWEAKER)) {
-                tweakClasses.add(STATE_TWEAKER);
-            }
-        }
+        MixinBootstrap.start();
     }
 
     @Override
     public final void acceptOptions(List<String> args, File gameDir, File assetsDir, String profile) {
-        MixinBootstrap.start();
-        MixinBootstrap.doInit(CommandLineOptions.ofArgs(args));
+        Thread launchThread = Thread.currentThread();
+        String originalName = launchThread.getName();
+        if (!"main".equals(originalName)) {
+            launchThread.setName("main");
+        }
+        try {
+            MixinBootstrap.doInit(CommandLineOptions.ofArgs(args));
+        } finally {
+            if (!"main".equals(originalName)) {
+                launchThread.setName(originalName);
+            }
+        }
     }
 
     @Override

@@ -108,7 +108,8 @@ flavors.each {
 		exclude 'org/spongepowered/asm/bridge/RemapperAdapterFML.class'
 
 		// Replaced by UniMixins' own tweaker (src/main/java/org/spongepowered/asm/launch/MixinTweaker.java),
-		// which defers bootstrap initialisation from the constructor to acceptOptions()
+		// which temporarily restores the "main" thread name during doInit() so Mixin's
+		// stack guard does not false-positive on RFB's "RFB-Main" launch thread
 		exclude 'org/spongepowered/asm/launch/MixinTweaker.class'
 
 		// Exclude stuff that's compiled for Java 16
