@@ -12,7 +12,7 @@ tasks.withType(AbstractArchiveTask).configureEach {
 }
 
 shadowJar {
-	archiveClassifier.set("dev")
+	archiveClassifier.set('')
 	configurations = [project.configurations.shadow]
 	relocate 'com.gtnewhorizon', 'ru.timeconqueror.spongemixins.repackage.com.gtnewhorizon'
 	relocate 'io.github.legacymoddingmc.unimixins.common', 'io.github.legacymoddingmc.unimixins.spongemixins.repackage.common'

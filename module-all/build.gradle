@@ -12,12 +12,14 @@ ext.moduleNames = ["module-mixin", "module-compat", "module-mixingasm", "module-
 // projects are evaluated first (tasks.named() does not evaluate them).
 (moduleNames + ["module-common"]).each { evaluationDependsOn(":${it}") }
 
-// Release ('') and dev jars of the embedded modules: since the RFG migration
-// the deobfuscated shadowJar carries classifier "dev" and doubles as the
-// release jar for every module without Minecraft references. module-compat
-// additionally reobfuscates (net.minecraft.crash.*), so its release jar is
-// the reobfShadowJar output. module-common has no shadowJar and uses the
-// plain jar task.
+// Release ('') and dev jars of the embedded modules: for modules without
+// Minecraft references the plain shadowJar (classifier '') is the release
+// jar, and the dev merge uses the very same file - its content is the
+// deobfuscated jar the old ForgeGradle devJar tasks used to repackage.
+// module-compat additionally reobfuscates (net.minecraft.crash.*): its dev
+// jar is the deobfuscated shadowJar (classifier "dev") and its release jar
+// is the reobfShadowJar output. module-common has no shadowJar and uses
+// the plain jar task.
 def getJarTaskName(name, classifier) {
 	if (name == "module-mixin") {
 		return ":module-mixin:shadow${classifier == 'sources' ? 'Sources' : ''}JarUnimix"

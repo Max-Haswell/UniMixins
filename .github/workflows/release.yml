@@ -150,6 +150,7 @@ jobs:
       - name: Release
         uses: softprops/action-gh-release@v1
         with:
+          name: UniMixins ${{ github.ref_name }} (fork)
           files: build/tmp/ci/*.jar
           body_path: /tmp/changelog.md
       # External publishing (Modrinth / CurseForge / GTNH Maven) needs the
