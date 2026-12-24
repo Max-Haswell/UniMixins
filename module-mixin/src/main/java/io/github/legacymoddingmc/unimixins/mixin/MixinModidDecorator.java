@@ -3,7 +3,6 @@ package io.github.legacymoddingmc.unimixins.mixin;
 // Reference: https://github.com/FabricMC/fabric-loader/blob/2a378f1c563b6ec96ae6620a278ecd23fa09da0f/src/main/java/net/fabricmc/loader/impl/launch/FabricMixinBootstrap.java
 
 import com.google.gson.Gson;
-import com.google.gson.JsonElement;
 import net.minecraft.launchwrapper.Launch;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -21,6 +20,7 @@ import java.util.*;
 public final class MixinModidDecorator {
 
     private static final Logger logger = LogManager.getLogger();
+    private static final Gson GSON = new Gson();
 
     public static final String KEY_MOD_ID = "fabric-modId";
 
@@ -130,15 +130,14 @@ public final class MixinModidDecorator {
                 }
                 content = sb.toString();
             }
-            JsonElement root = new Gson().fromJson(content, JsonElement.class);
-            if (root == null) {
-                return Arrays.asList();
-            }
-            if (root.isJsonArray()) {
-                ModMetadata[] metas = new Gson().fromJson(content, ModMetadata[].class);
+            // Single parse: branch on the first non-whitespace character instead
+            // of parsing into a JsonElement tree first and then again into the
+            // target type (this runs once per jar on the classpath).
+            if (content.trim().startsWith("[")) {
+                ModMetadata[] metas = GSON.fromJson(content, ModMetadata[].class);
                 return metas != null ? Arrays.asList(metas) : Arrays.asList();
             }
-            ModMetadataCollection collection = new Gson().fromJson(content, ModMetadataCollection.class);
+            ModMetadataCollection collection = GSON.fromJson(content, ModMetadataCollection.class);
             return collection != null && collection.modList != null ? collection.modList : Arrays.asList();
         } catch (Exception e) {
             logger.warn("Failed to parse mcmod.info at " + url + ": " + e);

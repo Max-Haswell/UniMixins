@@ -68,6 +68,18 @@ public class ASMRemapperTransformer implements IClassTransformer {
             return basicClass;
         }
 
+        // Fast pre-filter: the wrong-ASM package prefixes are plain ASCII, and
+        // class-file UTF8 constants store ASCII verbatim, so if the prefix does
+        // not occur anywhere in the raw bytes it cannot occur in the constant
+        // pool either. Only a positive hit (a superset of the real check below)
+        // falls through to the exact ClassReader-based logic, so remapping
+        // behaviour is unchanged - this merely avoids building a ClassReader
+        // (constant-pool index allocation) for the overwhelming majority of
+        // classes that reference no foreign ASM package at all.
+        if (!wrongAsmMatcher.matches(basicClass, 0, basicClass.length)) {
+            return basicClass;
+        }
+
         ClassReader classReader = new ClassReader(basicClass);
 
         boolean foundWrongAsm = matchUtf8Constant(classReader, basicClass, wrongAsmMatcher);

@@ -107,15 +107,28 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
 
     public static class Hooks {
 
+        // localize() runs once per discovered jar, so resolve the reflective
+        // handles (and the language probe) once instead of per call. All
+        // metadata entries share the single ModMetadata class.
+        private static volatile Field metadataMapField;
+        private static volatile Field modIdField;
+        private static volatile Field versionField;
+        private static volatile Field descriptionField;
+        private static volatile Boolean russianCache;
+
         public static void localize(Object collection) {
             try {
                 if (collection == null || !isRussian()) {
                     return;
                 }
 
-                Field metadataMapField = collection.getClass().getDeclaredField("metadataMap");
-                metadataMapField.setAccessible(true);
-                Object metadataMapObj = metadataMapField.get(collection);
+                Field mapField = metadataMapField;
+                if (mapField == null) {
+                    mapField = collection.getClass().getDeclaredField("metadataMap");
+                    mapField.setAccessible(true);
+                    metadataMapField = mapField;
+                }
+                Object metadataMapObj = mapField.get(collection);
                 if (!(metadataMapObj instanceof Map)) {
                     return;
                 }
@@ -126,8 +139,12 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
                     }
                     String russian = russianDescriptionFor(metadata);
                     if (russian != null) {
-                        Field descriptionField = metadata.getClass().getField("description");
-                        descriptionField.set(metadata, russian);
+                        Field descField = descriptionField;
+                        if (descField == null) {
+                            descField = metadata.getClass().getField("description");
+                            descriptionField = descField;
+                        }
+                        descField.set(metadata, russian);
                     }
                 }
             } catch (Throwable t) {
@@ -137,9 +154,21 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
         }
 
         private static boolean isRussian() {
+            Boolean cached = russianCache;
+            if (cached != null) {
+                return cached;
+            }
             // Probe the game language first, then JVM/OS locale. Mod
             // discovery runs before the client's language files are fully
-            // loaded in some launchers, so any Russian signal wins.
+            // loaded in some launchers, so any Russian signal wins. The
+            // client language is fixed before discovery starts, so the
+            // result is cached for the rest of the process.
+            boolean result = probeRussian();
+            russianCache = result;
+            return result;
+        }
+
+        private static boolean probeRussian() {
             String fmlLanguage = null;
             try {
                 fmlLanguage = cpw.mods.fml.common.FMLCommonHandler.instance().getCurrentLanguage();
