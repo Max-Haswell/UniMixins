@@ -151,6 +151,17 @@ tasks.withType(ShadowJar).configureEach { t ->
 				exclude 'META-INF/MANIFEST.MF'
 				exclude 'CREDITS', 'LICENSE*', 'README*'
 				exclude 'META-INF/services/javax.annotation.processing.Processor'
+				if (modName == "module-spongemixins") {
+					// module-spongemixins carries API-compatibility facades
+					// with the same FQCNs as module-gtnhmixins classes
+					// (GTNHMixins, MinecraftURLClassPath). Their GTNHMixins
+					// copy is stripped down (no @Mod, no log() methods), so
+					// letting both into the combined jar makes startup
+					// depend on zip-entry order. Keep only the canonical
+					// copies from module-gtnhmixins (embedded below).
+					exclude 'com/gtnewhorizon/gtnhmixins/GTNHMixins.class'
+					exclude 'com/gtnewhorizon/gtnhmixins/MinecraftURLClassPath.class'
+				}
 				into("")
 			}
 			from(zipTree(jarTask.flatMap { it.archiveFile })) {
@@ -200,6 +211,7 @@ task sourcesJar(type: ShadowJar) {
 	archiveClassifier.set('sources')
 
 	moduleNames.each {
+		def modName = it
 		def jarTask = getModuleJarTask(it, 'sources')
 		dependsOn jarTask
 		from(zipTree(jarTask.flatMap { it.archiveFile })) {
@@ -207,6 +219,12 @@ task sourcesJar(type: ShadowJar) {
 			exclude 'META-INF/MANIFEST.MF'
 			exclude 'CREDITS', 'LICENSE*', 'README*'
 			exclude 'META-INF/services/javax.annotation.processing.Processor'
+			if (modName == "module-spongemixins") {
+				// Same duplicate-FQCN facades as in the binary jar above:
+				// keep only the canonical copies from module-gtnhmixins.
+				exclude 'com/gtnewhorizon/gtnhmixins/GTNHMixins.java'
+				exclude 'com/gtnewhorizon/gtnhmixins/MinecraftURLClassPath.java'
+			}
 		}
 	}
 

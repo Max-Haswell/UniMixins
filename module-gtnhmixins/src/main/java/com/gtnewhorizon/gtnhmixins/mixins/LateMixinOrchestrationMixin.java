@@ -55,31 +55,47 @@ public class LateMixinOrchestrationMixin {
         GTNHMixins.log("LoadedMods {}", loadedMods.toString());
 
         for (ASMDataTable.ASMData asmData : asmDataTable.getAll(LateMixin.class.getName())) {
-            modClassLoader.addFile(asmData.getCandidate().getModContainer()); // Add to path before `newInstance`
             final String mixinClassName = asmData.getClassName().replace('/', '.');
-            Class<?> lateMixinClass = Class.forName(mixinClassName);
-            if (!ILateMixinLoader.class.isAssignableFrom(lateMixinClass)) {
-                GTNHMixins.LOGGER.error("Class {} has the @LateMixin annotation, but does not implement the ILateMixinLoader interface!", mixinClassName);
-                continue;
+            try {
+                modClassLoader.addFile(asmData.getCandidate().getModContainer()); // Add to path before `newInstance`
+                Class<?> lateMixinClass = Class.forName(mixinClassName);
+                if (!ILateMixinLoader.class.isAssignableFrom(lateMixinClass)) {
+                    GTNHMixins.LOGGER.error("Class {} has the @LateMixin annotation, but does not implement the ILateMixinLoader interface!", mixinClassName);
+                    continue;
+                }
+                ILateMixinLoader lateLoader = (ILateMixinLoader) lateMixinClass.getDeclaredConstructor().newInstance();
+                GTNHMixins.log("Loading mixins from ILateMixinLoader [{}]", lateLoader.getClass().getName());
+                final String mixinConfig = lateLoader.getMixinConfig();
+                if (mixinConfig == null) {
+                    GTNHMixins.LOGGER.warn("ILateMixinLoader {} returned a null mixin config, skipping it", mixinClassName);
+                    continue;
+                }
+                final Config config = Config.create(mixinConfig, null);
+                final List<String> loaderMixins = lateLoader.getMixins(loadedMods);
+                if (loaderMixins == null) {
+                    GTNHMixins.LOGGER.warn("ILateMixinLoader {} returned a null mixins list, skipping it", mixinClassName);
+                    continue;
+                }
+                final Object o = Reflection.mixinClassesField.get(Reflection.configField.get(config));
+                final List<String> mixins;
+                if (o instanceof List) {
+                    mixins = (List<String>) o;
+                } else {
+                    mixins = new ArrayList<>();
+                    Reflection.mixinClassesField.set(Reflection.configField.get(config), mixins);
+                }
+                mixins.addAll(loaderMixins);
+                for (String mixin : mixins) {
+                    GTNHMixins.log("Loading [{}] {}", mixinConfig, mixin);
+                }
+                Reflection.registerConfigurationMethod.invoke(null, config);
+            } catch (Exception e) {
+                // A misbehaving ILateMixinLoader (throwing from its
+                // constructor, getMixinConfig() or getMixins(), or failing
+                // to load reflectively) must not abort late-mixin
+                // registration for the remaining mods.
+                GTNHMixins.LOGGER.error("Failed to load late mixins from ILateMixinLoader {}, skipping it", mixinClassName, e);
             }
-            ILateMixinLoader lateLoader = (ILateMixinLoader) lateMixinClass.getDeclaredConstructor().newInstance();
-            GTNHMixins.log("Loading mixins from ILateMixinLoader [{}]", lateLoader.getClass().getName());
-            final String mixinConfig = lateLoader.getMixinConfig();
-            final Config config = Config.create(mixinConfig, null);
-            final Object o = Reflection.mixinClassesField.get(Reflection.configField.get(config));
-            final List<String> mixins;
-            if (o instanceof List) {
-                mixins = (List<String>) o;
-            } else {
-                mixins = new ArrayList<>();
-                Reflection.mixinClassesField.set(Reflection.configField.get(config), mixins);
-            }
-            mixins.addAll(lateLoader.getMixins(loadedMods));
-            for (String mixin : mixins) {
-                GTNHMixins.log("Loading [{}] {}", mixinConfig, mixin);
-            }
-            Reflection.registerConfigurationMethod.invoke(null, config);
-
         }
 
         ((Runnable) Launch.blackboard.getOrDefault("unimixins.mixinModidDecorator.refresh", Runnables.doNothing())).run();

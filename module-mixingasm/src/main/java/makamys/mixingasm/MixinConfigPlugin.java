@@ -14,8 +14,18 @@ public class MixinConfigPlugin implements IMixinConfigPlugin {
     public static final String MODID = "mixingasm";
     public static final Logger LOGGER = LogManager.getLogger(MODID);
     
+    private static boolean initialized;
+
     @Override
     public void onLoad(String mixinPackage) {
+        // Mixingasm ships two mixin configs (init + main) sharing this
+        // plugin class; Mixin instantiates the plugin per config, so guard
+        // the static init work to run only once instead of re-reading all
+        // config files and re-registering exclusions for every config.
+        if (initialized) {
+            return;
+        }
+        initialized = true;
         Mixingasm.run();
     }
 

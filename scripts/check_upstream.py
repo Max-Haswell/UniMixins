@@ -62,7 +62,8 @@ def property(text, propName):
 
 
 def localFile(path):
-    return open(path, "r", encoding="utf8").read()
+    with open(path, "r", encoding="utf8") as f:
+        return f.read()
 
 
 def githubFile(ownerAndRepo, branch, path):
@@ -98,8 +99,20 @@ def version_key(tag):
 
 def lastVersionTag(ownerAndRepo):
     # some repos are missing releases, so we have to check tags. we'll have to guess which tags are versions.
-    tags = [tag["ref"][len("refs/tags/"):] for tag in githubApi(
-        f"/repos/{ownerAndRepo}/git/refs/tags?per_page=100")]
+    # The git/refs API paginates (100 per page by default, ~30 without
+    # per_page): repos with more tags than one page would silently hide
+    # their newest tags from a single-page fetch, so walk all pages until
+    # a short/empty page ends the list.
+    tags = []
+    page = 1
+    while True:
+        batch = githubApi(f"/repos/{ownerAndRepo}/git/refs/tags?per_page=100&page={page}")
+        if not batch:
+            break
+        tags.extend(tag["ref"][len("refs/tags/"):] for tag in batch)
+        if len(batch) < 100:
+            break
+        page += 1
     candidates = [tag for tag in tags if isProbablyAVersion(tag)]
     if not candidates:
         raise Exception(f"No version-like tags found for {ownerAndRepo}: {tags}")
@@ -144,7 +157,8 @@ def githubToken():
     if cachedGithubToken is None:
         tokenFile = Path.home() / ".tokens" / "github"
         if tokenFile.is_file():
-            cachedGithubToken = open(tokenFile, "r", encoding="utf8").read().strip()
+            with open(tokenFile, "r", encoding="utf8") as f:
+                cachedGithubToken = f.read().strip()
         else:
             cachedGithubToken = os.environ.get("GITHUB_TOKEN") or ""
     return cachedGithubToken
