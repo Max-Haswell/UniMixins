@@ -79,12 +79,12 @@ task createMergedMcmodInfo() {
 				[
 				  modid: "unimixins",
 				  name: "UniMixins",
-				  description: "UniMixins composite jar consisting of the following modules:\n" + desc,
-				  version: baseVersion,
+				  description: "UniMixins composite jar consisting of the following modules:\n" + desc + "\nOriginal authors: makamys",
+				  version: "v${baseVersion}",
 				  mcversion: "1.7.10",
 				  url: project_url,
 				  logoFile: "textures/logo.png",
-				  authorList: ["makamys"],
+				  authorList: ["Max_Haswell"],
 			  ]
 		] + mergedJson
 

@@ -216,7 +216,8 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
             switch (modId) {
                 case "unimixins":
                     return "UniMixins — единый (композитный) jar, состоящий из следующих модулей:\n"
-                            + "Mixin (UniMix); Совместимость; Mixingasm; SpongeMixins; MixinBooterLegacy; GTNHMixins; MixinExtras";
+                            + "Mixin (UniMix); Совместимость; Mixingasm; SpongeMixins; MixinBooterLegacy; GTNHMixins; MixinExtras.\n"
+                            + "Авторы оригинала: makamys";
                 case "unimixins-mixin":
                     return "Модуль UniMixins, предоставляющий форк Mixin — UniMix (версия: " + version + ").";
                 case "unimixins-compat":
