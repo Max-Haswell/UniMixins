@@ -121,7 +121,7 @@ flavors.each {
 		// JAVA_8: this fork runs on JDK 27 + ASM 9.10.1, so configs requesting
 		// JAVA_17+ are legitimately supported and must not warn. Our copy is
 		// relocated separately (serviceJar step below) and mixed back in step 3.
-		exclude 'org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper.class'
+		exclude 'org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper*.class'
 
 		// Exclude stuff that's compiled for Java 16
 
@@ -169,7 +169,8 @@ flavors.each {
 		destinationDirectory.set(file("build/tmp"))
 		archiveClassifier.set("tmpService${_flavor}")
 		from(sourceSets.main.output) {
-			include 'org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper.class'
+			// Wildcard: also catches inner classes (e.g. FilteringClassTracker)
+			include 'org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper*.class'
 		}
 		relocate 'org.objectweb.asm', 'org.spongepowered.asm.lib'
 		relocate 'com.google', serviceGuavaRelocation
@@ -185,7 +186,7 @@ flavors.each {
 		from(sourceSets.main.output) {
 			exclude "mcmod.info"
 			// Comes from serviceJar instead (relocated); see step 2b above.
-			exclude 'org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper.class'
+			exclude 'org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper*.class'
 		}
 
 		relocate 'io.github.legacymoddingmc.unimixins.common', 'io.github.legacymoddingmc.unimixins.mixin.repackage.common'

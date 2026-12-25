@@ -24,9 +24,12 @@
  */
 /*
  * UniMixins patch: this is a verbatim copy of UniMix's MixinServiceLaunchWrapper
- * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with two
- * changes - getMaxCompatibilityLevel() reports JAVA_21 instead of JAVA_8, and the
- * two upstream ex.printStackTrace() calls log through the class logger instead. This fork
+ * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with three
+ * changes - getMaxCompatibilityLevel() reports JAVA_21 instead of JAVA_8, the
+ * two upstream ex.printStackTrace() calls log through the class logger instead,
+ * and getClassTracker() drops the PACKAGE_TRANSFORMER_EXCLUSION restriction
+ * (see FilteringClassTracker below) so deliberately transformer-excluded
+ * mixin packages do not spam one ERROR per mixin at startup. This fork
  * runs exclusively on JDK 27 with ASM 9.10.1 (which reads class file major 71 and
  * satisfies JAVA_25's isSupported check), so mixin configs requesting JAVA_17 or
  * higher are legitimately supported and must not trigger the "requested
@@ -136,6 +139,12 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
      * Utility for reflecting into Launch ClassLoader
      */
     private LaunchClassLoaderUtil classLoaderUtil;
+
+    /**
+     * UniMixins patch: filtering wrapper around {@link #classLoaderUtil},
+     * created lazily by {@link #getClassTracker()}.
+     */
+    private IClassTracker filteredClassTracker;
     
     /**
      * Local transformer chain, this consists of all transformers present at the
@@ -323,7 +332,10 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
      */
     @Override
     public IClassTracker getClassTracker() {
-        return this.getClassLoaderUtil();
+        if (this.filteredClassTracker == null) {
+            this.filteredClassTracker = new FilteringClassTracker(this.getClassLoaderUtil());
+        }
+        return this.filteredClassTracker;
     }
     
     /* (non-Javadoc)
@@ -683,5 +695,58 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
         }
         return this.classLoaderUtil;
     }
-    
+
+    /**
+     * UniMixins patch: drops the {@code PACKAGE_TRANSFORMER_EXCLUSION}
+     * restriction from the delegate tracker's report, passing everything
+     * else through unchanged.
+     * <p>
+     * Mixin only logs that restriction as an ERROR and then loads the mixin
+     * class anyway ({@code MixinInfo.loadMixinClass}), so it is not a real
+     * problem: mods whose mixin classes ship pre-remapped in production
+     * jars deliberately transformer-exclude their own mixin packages
+     * (LWJGL3ify's early mixins are the prominent case - one ERROR per
+     * mixin on every startup even though the mixins apply correctly).
+     * {@code PACKAGE_CLASSLOADER_EXCLUSION} means the mixin would be
+     * loaded by the wrong classloader and is still reported.
+     */
+    private static class FilteringClassTracker implements IClassTracker {
+
+        private final LaunchClassLoaderUtil delegate;
+
+        FilteringClassTracker(LaunchClassLoaderUtil delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void registerInvalidClass(String className) {
+            this.delegate.registerInvalidClass(className);
+        }
+
+        @Override
+        public boolean isClassLoaded(String className) {
+            return this.delegate.isClassLoaded(className);
+        }
+
+        @Override
+        public String getClassRestrictions(String className) {
+            String restrictions = this.delegate.getClassRestrictions(className);
+            if (!restrictions.contains("PACKAGE_TRANSFORMER_EXCLUSION")) {
+                return restrictions;
+            }
+            StringBuilder filtered = new StringBuilder(restrictions.length());
+            for (String restriction : restrictions.split(",")) {
+                if ("PACKAGE_TRANSFORMER_EXCLUSION".equals(restriction)) {
+                    continue;
+                }
+                if (filtered.length() > 0) {
+                    filtered.append(',');
+                }
+                filtered.append(restriction);
+            }
+            return filtered.toString();
+        }
+
+    }
+
 }
