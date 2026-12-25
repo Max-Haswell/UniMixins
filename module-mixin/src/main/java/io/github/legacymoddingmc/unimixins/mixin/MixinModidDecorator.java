@@ -59,6 +59,7 @@ public final class MixinModidDecorator {
     }
 
     private static Map<String, String> createJarNameToModidMap() {
+        final long startNanos = System.nanoTime();
         Map<String, String> map = new HashMap<>();
         // Membership set for createUniqueModid: passed map.values() would make
         // every jar scan all previously registered modids (O(n^2) overall).
@@ -90,6 +91,8 @@ public final class MixinModidDecorator {
                 }
             }
         }
+        // Startup profiling: this scan grows with the number of mods.
+        logger.debug("Built the jar-to-modid map ({} jars) in {} ms", map.size(), (System.nanoTime() - startNanos) / 1000000L);
         return map;
     }
 

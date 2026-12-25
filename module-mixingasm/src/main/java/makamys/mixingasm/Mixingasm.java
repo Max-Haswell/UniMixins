@@ -31,12 +31,16 @@ public class Mixingasm {
     public static final Logger LOGGER = LogManager.getLogger(MODID);
     
     public static void run() {
+        final long startNanos = System.nanoTime();
         MixingasmModule.init();
         List<String> badTransformers = getBadTransformers();
         LOGGER.debug("Excluding transformers: " + badTransformers);
         for(String badTransformer : badTransformers) {
             addTransformerExclusion(badTransformer);
         }
+        // Startup profiling: covers the config-file reads and the
+        // transformer scan above.
+        LOGGER.debug("Mixingasm initialisation took {} ms", (System.nanoTime() - startNanos) / 1000000L);
     }
 
     private static void addTransformerExclusion(String transformer) {
