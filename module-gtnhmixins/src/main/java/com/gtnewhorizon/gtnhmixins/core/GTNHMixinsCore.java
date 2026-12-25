@@ -13,6 +13,7 @@ import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.transformer.Config;
 import org.spongepowered.asm.service.MixinService;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -64,13 +65,20 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
     private Set<String> getLoadedCoremods(List<?> coremodList) {
         final Set<String> loadedCoremods = new HashSet<>();
 
-        // Manual "Coremod" identification.  Be sure you're not loading classes too early   
+        // Manual "Coremod" identification.  Be sure you're not loading classes too early
+        // Presence-only probe: a resource lookup in the jar index, no class
+        // loading and no ASM parse of the probed class (the old getClassNode
+        // probe parsed the whole class when present, and paid for a thrown
+        // ClassNotFoundException when absent - the common case for Bukkit).
         MANUALLY_IDENTIFIED_COREMODS.forEach((clsName, coreModIdentifier) -> {
-            try {
-                MixinService.getService().getBytecodeProvider().getClassNode(clsName, false);
-                loadedCoremods.add(coreModIdentifier);
+            try (InputStream present = MixinService.getService().getResourceAsStream(clsName.replace('.', '/') + ".class")) {
+                if (present != null) {
+                    loadedCoremods.add(coreModIdentifier);
+                } else {
+                    LOGGER.debug("Manual coremod probe: class not present: {}", clsName);
+                }
             } catch (Exception e) {
-                LOGGER.debug("Manual coremod probe: class not present: {}", clsName, e);
+                LOGGER.debug("Manual coremod probe failed for {}", clsName, e);
             }
         });
 
