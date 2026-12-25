@@ -2,6 +2,8 @@ package org.spongepowered.asm.launch;
 
 import java.io.File;
 import java.util.List;
+import java.util.logging.Filter;
+import java.util.logging.Logger;
 
 import org.spongepowered.asm.launch.platform.CommandLineOptions;
 
@@ -38,12 +40,45 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
  * renamed back to {@code "main"}, so the guard evaluates the real stack
  * instead of short-circuiting to {@code 0}. The original name is restored
  * afterwards.</li>
+ * <li>Many mods declare this very tweaker class in their manifest
+ * {@code TweakClass}, so FML queues the name once per such jar and
+ * LaunchWrapper warns "already been visited -- skipping" for every
+ * duplicate. The constructor therefore installs a {@code java.util.logging}
+ * filter on the LaunchWrapper logger that drops exactly that message.
+ * Installing a filter does not touch the {@code TweakClasses} list, so it
+ * is safe during construction (unlike list mutation); and it must happen
+ * here, because the duplicates are warned about later in the very same
+ * construction loop that instantiates this tweaker.</li>
  * </ul>
  */
 public class MixinTweaker implements ITweaker {
 
     public MixinTweaker() {
         MixinBootstrap.start();
+        suppressDuplicateTweakWarnings();
+    }
+
+    /**
+     * Drops LaunchWrapper's "Tweak class name ... has already been visited
+     * -- skipping" warnings, one per duplicate {@code TweakClass} entry
+     * queued by FML from other mods' manifests. Every other LaunchWrapper
+     * message keeps flowing through any previously installed filter. Purely
+     * cosmetic: failures here must never break tweaker construction.
+     */
+    private static void suppressDuplicateTweakWarnings() {
+        try {
+            Logger launchWrapperLogger = Logger.getLogger("LaunchWrapper");
+            final Filter previous = launchWrapperLogger.getFilter();
+            launchWrapperLogger.setFilter(record -> {
+                String message = record.getMessage();
+                if (message != null && message.contains("already been visited")) {
+                    return false;
+                }
+                return previous == null || previous.isLoggable(record);
+            });
+        } catch (Throwable ignored) {
+            // Logging cosmetics only - never fail construction over them.
+        }
     }
 
     @Override

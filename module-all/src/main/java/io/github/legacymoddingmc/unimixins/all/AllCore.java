@@ -8,6 +8,7 @@ import java.util.*;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin.MCVersion;
 import net.minecraft.launchwrapper.IClassTransformer;
+import net.minecraft.launchwrapper.Launch;
 import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -98,8 +99,45 @@ public class AllCore implements IFMLLoadingPlugin {
 
     @Override
     public void injectData(Map<String, Object> data) {
+        deduplicateTweakClasses();
         for(IFMLLoadingPlugin p : embeddedCorePluginInstances) {
             p.injectData(data);
+        }
+    }
+
+    /**
+     * FML collects the manifest {@code TweakClass} of every coremod jar into
+     * the blackboard {@code TweakClasses} list while discovering coremods.
+     * Many GTNH-era mods declare the same tweaker
+     * ({@code org.spongepowered.asm.launch.MixinTweaker}), so the list ends
+     * up with duplicates that LaunchWrapper then skips one by one, spamming
+     * "Tweak class name ... has already been visited -- skipping" warnings.
+     * By the time coremods are loaded every name is already queued, so
+     * duplicates can be dropped here - in-place, order-preserving - before
+     * the launcher's construction loop iterates the very same list object.
+     * This runs outside that loop, so no concurrent-modification hazard.
+     */
+    private static void deduplicateTweakClasses() {
+        try {
+            Object value = Launch.blackboard.get("TweakClasses");
+            if(!(value instanceof List)) {
+                return;
+            }
+            List<?> raw = (List<?>)value;
+            Set<Object> seen = new HashSet<>();
+            int removed = 0;
+            Iterator<?> it = raw.iterator();
+            while(it.hasNext()) {
+                if(!seen.add(it.next())) {
+                    it.remove();
+                    removed++;
+                }
+            }
+            if(removed > 0) {
+                LOGGER.info("Removed {} duplicate tweak class entries left by mods declaring the same TweakClass (usually MixinTweaker)", removed);
+            }
+        } catch(Throwable t) {
+            LOGGER.debug("Failed to deduplicate the TweakClasses blackboard list", t);
         }
     }
 
