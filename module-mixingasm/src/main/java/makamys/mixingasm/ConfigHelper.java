@@ -44,7 +44,9 @@ public class ConfigHelper {
             String newURLString = urlString.substring(0, lastExclamation);
             // NOTE: the returned path lives in a new zip FileSystem that the
             // caller must close (see createDefaultConfigFileIfMissing).
-            return FileSystems.newFileSystem(new File(URI.create(newURLString)).toPath(), null).getPath(resourceRelPath);
+            // Cast disambiguates the null: since Java 9 there is also a
+            // newFileSystem(Path, Map) overload next to (Path, ClassLoader).
+            return FileSystems.newFileSystem(new File(URI.create(newURLString)).toPath(), (ClassLoader) null).getPath(resourceRelPath);
         case "file":
             return new File(URI.create(resourceURL.toString())).toPath();
         default:
