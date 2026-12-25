@@ -4,6 +4,18 @@ Releases are fully automatic in this fork: every push to any branch triggers the
 
 The release notes are generated from the commit subjects since the previous `v<N>` tag, so write commit subjects as the descriptions you want to see in the release table.
 
+## Required companion mod: our LWJGL3ify fork
+
+UniMixins must stay compatible with our LWJGL3ify fork: <https://github.com/Max-Haswell/LWJGL3ify> (branch `arena/dd7d2fbf-lwjgl3ify`, releases `v<N>`). It is the primary live-integration target for this fork: any UniMixins change touching startup - tweakers, transformer registration or exclusions, coremod `injectData` ordering, the GTNH early/late loader APIs, ASM package remapping - must be verified in a real client running the current LWJGL3ify release jar next to the new UniMixins build. (The LWJGL3ify mod jar version must also match its `forgePatches` library jar: v15 with the old patches jar broke the Pack200 redirect, v20 with it works.)
+
+Integration points that must keep working:
+
+- `Lwjgl3ifyCoremod` implements GTNH's `IEarlyMixinLoader`, and `GTNHMixinsCore` registers `mixins.lwjgl3ify.early.json` from it. The builders API the fork compiles against - `IMixins.getEarlyMixins`/`getLateMixins`, `MixinBuilder(String)`/`addExcludedMod`/`setPhase`, `TargetModBuilder` - is vendored in `module-gtnhmixins`; keep its signatures in sync with what the fork uses.
+- `Lwjgl3ifyLateMixins` (`@LateMixin` + GTNH `ILateMixinLoader`) is discovered through FML's ASMData by `LateMixinOrchestrationMixin`.
+- The fork transformer-excludes its own packages (`me.eigenraven.lwjgl3ify.mixins.` etc. in `Lwjgl3ifyRfbPlugin`) because its production mixin classes ship pre-remapped. The resulting `PACKAGE_TRANSFORMER_EXCLUSION` must not be treated as a failure or spam the log - `FilteringClassTracker` in our `MixinServiceLaunchWrapper` drops exactly that restriction and keeps `PACKAGE_CLASSLOADER_EXCLUSION`.
+- The fork's RFB transformers redirect `java.util.jar.Pack200` (removed in JDK 14+) and patch FML's `ClassPatchManager`. Our `ASMRemapperTransformer` only remaps ASM package prefixes and must not interfere with those redirects.
+- LWJGL3ify's relauncher tweaker manually loads its coremod and transformer-excludes the coremod class; tweaker construction order versus our `MixinTweaker` (including the launch-thread rename workaround) must keep working under RetroFuturaBootstrap.
+
 An example mod showcasing the mod's various features is available in the `example-*` branches of the repo:
 - [`example-fg-g4`](https://github.com/LegacyModdingMC/UniMixins/tree/example-fg-g4) - ForgeGradle-based build script with Gradle 4
 - [`example-fg-g6`](https://github.com/LegacyModdingMC/UniMixins/tree/example-fg-g6) - ForgeGradle-based build script with Gradle 6
