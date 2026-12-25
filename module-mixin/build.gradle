@@ -113,7 +113,7 @@ flavors.each {
 		exclude 'org/spongepowered/asm/launch/MixinTweaker.class'
 
 		// Replaced by UniMixins' own copy (src/main/java/org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper.java),
-		// which reports JAVA_25 as the max supported compatibility level instead of
+		// which reports JAVA_21 as the max supported compatibility level instead of
 		// JAVA_8: this fork runs on JDK 27 + ASM 9.10.1, so configs requesting
 		// JAVA_17+ are legitimately supported and must not warn. Our copy is
 		// relocated separately (serviceJar step below) and mixed back in step 3.

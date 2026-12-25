@@ -25,7 +25,7 @@
 /*
  * UniMixins patch: this is a verbatim copy of UniMix's MixinServiceLaunchWrapper
  * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with a single
- * change - getMaxCompatibilityLevel() reports JAVA_25 instead of JAVA_8. This fork
+ * change - getMaxCompatibilityLevel() reports JAVA_21 instead of JAVA_8. This fork
  * runs exclusively on JDK 27 with ASM 9.10.1 (which reads class file major 71 and
  * satisfies JAVA_25's isSupported check), so mixin configs requesting JAVA_17 or
  * higher are legitimately supported and must not trigger the "requested
@@ -205,9 +205,11 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
     @Override
     public CompatibilityLevel getMaxCompatibilityLevel() {
         // UniMixins patch (see file header): report the highest compatibility
-        // level this fork can actually honour on JDK 27 + ASM 9.10.1. JAVA_25
-        // is the highest level defined by the bundled Mixin 0.8.7 enum.
-        return CompatibilityLevel.JAVA_25;
+        // level this fork can actually honour on JDK 27 + ASM 9.10.1. JAVA_21 is
+        // the highest level in the stock Mixin 0.8.7 enum this file compiles
+        // against (the bundled UniMix runtime enum goes up to JAVA_25, and its
+        // isSupported() checks pass on JDK 27 + ASM 9.10.1 either way).
+        return CompatibilityLevel.JAVA_21;
     }
     
     @Override
