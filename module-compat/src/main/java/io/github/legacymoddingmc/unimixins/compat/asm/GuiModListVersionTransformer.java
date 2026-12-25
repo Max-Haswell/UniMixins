@@ -30,6 +30,16 @@ public class GuiModListVersionTransformer implements IClassTransformer {
         if(basicClass == null) return null;
         if(!"cpw.mods.fml.client.GuiModList".equals(name)) return basicClass;
 
+        try {
+            return doTransform(basicClass);
+        } catch (Exception e) {
+            // Cosmetic fix only: never let it abort loading of GuiModList.
+            LOGGER.error("Failed to transform GuiModList to drop the duplicated version; leaving it unchanged", e);
+            return basicClass;
+        }
+    }
+
+    private byte[] doTransform(byte[] basicClass) {
         ClassReader reader = new ClassReader(basicClass);
         ClassNode classNode = new ClassNode();
         reader.accept(classNode, 0);

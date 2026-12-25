@@ -24,8 +24,9 @@
  */
 /*
  * UniMixins patch: this is a verbatim copy of UniMix's MixinServiceLaunchWrapper
- * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with a single
- * change - getMaxCompatibilityLevel() reports JAVA_21 instead of JAVA_8. This fork
+ * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with two
+ * changes - getMaxCompatibilityLevel() reports JAVA_21 instead of JAVA_8, and the
+ * two upstream ex.printStackTrace() calls log through the class logger instead. This fork
  * runs exclusively on JDK 27 with ASM 9.10.1 (which reads class file major 71 and
  * satisfies JAVA_25's isSupported check), so mixin configs requesting JAVA_17 or
  * higher are legitimately supported and must not trigger the "requested
@@ -254,7 +255,7 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
                 return new ContainerHandleURI(uri);
             }
         } catch (URISyntaxException ex) {
-            ex.printStackTrace();
+            MixinServiceLaunchWrapper.logger.error("Failed to determine the code source URI of the primary container", ex);
         }
         return new ContainerHandleVirtual(this.getName());
     }
@@ -284,7 +285,7 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
                         list.add(new ContainerHandleURI(uri));
                     }
                 } catch (Exception ex) {
-                    ex.printStackTrace();
+                    MixinServiceLaunchWrapper.logger.warn("Failed to scan {} for a mixin tweaker", url, ex);
                 } 
             }
         }

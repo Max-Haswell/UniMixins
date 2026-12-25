@@ -80,6 +80,17 @@ public class BytePatternMatcherTest {
     }
 
     @Test
+    public void emptyPatternsAreIgnored() {
+        BytePatternMatcher matcher = new BytePatternMatcher(
+                new String[]{"", "asm"}, BytePatternMatcher.Mode.Contains);
+        assertTrue(matcher.matches(utf8("xxasmxx"), 0, 7));
+        assertFalse(matcher.matches(utf8("xxfooxx"), 0, 7));
+
+        BytePatternMatcher onlyEmpty = new BytePatternMatcher("", BytePatternMatcher.Mode.Contains);
+        assertFalse(onlyEmpty.matches(utf8("asm"), 0, 3));
+    }
+
+    @Test
     public void singleBytePattern() {
         BytePatternMatcher matcher = new BytePatternMatcher("a", BytePatternMatcher.Mode.Contains);
         assertTrue(matcher.matches(utf8("xyzaxyz"), 0, 7));

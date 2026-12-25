@@ -20,8 +20,14 @@ public class EnhanceCrashReportsTransformer implements IClassTransformer {
     public byte[] transform(String name, String transformedName, byte[] basicClass) {
         if(basicClass == null) return null;
 
-        if(name.equals("cpw.mods.fml.common.FMLCommonHandler")) {
-            return transformFMLCommonHandler(basicClass);
+        if("cpw.mods.fml.common.FMLCommonHandler".equals(name)) {
+            try {
+                return transformFMLCommonHandler(basicClass);
+            } catch (Exception e) {
+                // Debug aid only: never let it abort loading of FMLCommonHandler.
+                LOGGER.error("Failed to transform FMLCommonHandler for crash report enhancement; leaving it unchanged", e);
+                return basicClass;
+            }
         }
         return basicClass;
     }

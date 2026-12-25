@@ -1,7 +1,9 @@
 package io.github.legacymoddingmc.unimixins.compat.asm;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Was taken from <a href="https://github.com/GTNewHorizons/RetroFuturaBootstrap/pull/20">RFB</a>
@@ -28,14 +30,21 @@ public class BytePatternMatcher {
     public BytePatternMatcher(String[] strPatterns, Mode mode) {
         this.mode = mode;
 
-        final byte[][] patterns = new byte[strPatterns.length][];
+        final List<byte[]> patternList = new ArrayList<byte[]>();
         final int[] bucketSizes = new int[256];
         final int[] bucketIndices = new int[Math.min(strPatterns.length, 256)];
         int bucketsCount = 0;
 
         for (int i = 0; i < strPatterns.length; i++) {
             final byte[] pattern = strPatterns[i].getBytes(StandardCharsets.UTF_8);
-            patterns[i] = pattern;
+            // An empty pattern has no first byte to bucket on (pattern[0]
+            // would throw) and can never usefully match; skip it. With no
+            // patterns at all, minPatternLen stays Integer.MAX_VALUE and
+            // matches() always returns false.
+            if (pattern.length == 0) {
+                continue;
+            }
+            patternList.add(pattern);
 
             if (pattern.length < minPatternLen) {
                 minPatternLen = pattern.length;
@@ -46,6 +55,7 @@ public class BytePatternMatcher {
                 bucketIndices[bucketsCount++] = bucketIndex;
             }
         }
+        final byte[][] patterns = patternList.toArray(new byte[0][]);
 
         // Ascending sorting by length
         Arrays.sort(patterns, (a, b) -> Integer.compare(a.length, b.length));

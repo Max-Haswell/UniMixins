@@ -6,7 +6,6 @@ import cpw.mods.fml.common.discovery.ASMDataTable;
 import io.github.tox1cozz.mixinbooterlegacy.LateMixin;
 import io.github.tox1cozz.mixinbooterlegacy.MixinBooterLegacyPlugin;
 import net.minecraft.launchwrapper.Launch;
-import org.spongepowered.asm.launch.MixinInitialisationError;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.Mixins;
@@ -19,6 +18,7 @@ import io.github.tox1cozz.mixinbooterlegacy.ILateMixinLoader;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 
 @Mixin(value = LoadController.class, remap = false)
 public class LoadControllerMixin {
@@ -40,21 +40,37 @@ public class LoadControllerMixin {
         MixinBooterLegacyPlugin.LOGGER.info("Instantiating all ILateMixinLoader implemented classes...");
 
         for (ASMDataTable.ASMData asmData : asmDataTable.getAll(LateMixin.class.getName())) {
-            modClassLoader.addFile(asmData.getCandidate().getModContainer()); // Add to path before `newInstance`
-            Class<?> clazz = Class.forName(asmData.getClassName().replace('/', '.'));
-            MixinBooterLegacyPlugin.LOGGER.info("Instantiating {} for its mixins.", clazz);
+            final String mixinClassName = asmData.getClassName();
+            try {
+                modClassLoader.addFile(asmData.getCandidate().getModContainer()); // Add to path before `newInstance`
+                Class<?> clazz = Class.forName(mixinClassName.replace('/', '.'));
+                MixinBooterLegacyPlugin.LOGGER.info("Instantiating {} for its mixins.", clazz);
 
-            if (!ILateMixinLoader.class.isAssignableFrom(clazz)) {
-                throw new MixinInitialisationError(String.format("The class %s has the LateMixin annotation, but does not implement the ILateMixinLoader interface.", clazz.getName()));
-            }
-
-            ILateMixinLoader loader = (ILateMixinLoader)clazz.getDeclaredConstructor().newInstance();
-            for (String mixinConfig : loader.getMixinConfigs()) {
-                if (loader.shouldMixinConfigQueue(mixinConfig)) {
-                    MixinBooterLegacyPlugin.LOGGER.info("Adding {} mixin configuration.", mixinConfig);
-                    Mixins.addConfiguration(mixinConfig);
-                    loader.onMixinConfigQueued(mixinConfig);
+                if (!ILateMixinLoader.class.isAssignableFrom(clazz)) {
+                    MixinBooterLegacyPlugin.LOGGER.error("Class {} has the LateMixin annotation, but does not implement the ILateMixinLoader interface!", mixinClassName);
+                    continue;
                 }
+
+                ILateMixinLoader lateLoader = (ILateMixinLoader) clazz.getDeclaredConstructor().newInstance();
+                final List<String> mixinConfigs = lateLoader.getMixinConfigs();
+                if (mixinConfigs == null) {
+                    MixinBooterLegacyPlugin.LOGGER.warn("ILateMixinLoader {} returned a null mixin configs list, skipping it", mixinClassName);
+                    continue;
+                }
+                for (String mixinConfig : mixinConfigs) {
+                    if (lateLoader.shouldMixinConfigQueue(mixinConfig)) {
+                        MixinBooterLegacyPlugin.LOGGER.info("Adding {} mixin configuration.", mixinConfig);
+                        Mixins.addConfiguration(mixinConfig);
+                        lateLoader.onMixinConfigQueued(mixinConfig);
+                    }
+                }
+            } catch (Exception e) {
+                // A misbehaving ILateMixinLoader (throwing from its
+                // constructor, getMixinConfigs() or shouldMixinConfigQueue(),
+                // or failing to load reflectively) must not abort late-mixin
+                // registration for the remaining mods - mirrors the isolation
+                // in GTNHMixins' LateMixinOrchestrationMixin.
+                MixinBooterLegacyPlugin.LOGGER.error("Failed to load late mixins from ILateMixinLoader {}, skipping it", mixinClassName, e);
             }
         }
 

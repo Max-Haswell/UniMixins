@@ -4,14 +4,10 @@ import static io.github.legacymoddingmc.unimixins.compat.CompatCore.LOGGER;
 
 import net.minecraft.launchwrapper.IClassTransformer;
 import net.minecraft.launchwrapper.Launch;
-import org.apache.commons.lang3.StringUtils;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.commons.Remapper;
-import org.objectweb.asm.commons.RemappingClassAdapter;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.MethodNode;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -23,6 +19,12 @@ import java.util.List;
  * <li><code>org.spongepowered.libraries.org.objectweb.asm</code> (MixinBooterLegacy, GTNHMixins) in all classes</li>
  * <li><code>org.spongepowered.asm.lib</code> (Mixin 0.7, UniMixins) in all classes</li>
  * <li><code>org.objectweb.asm</code> (Mixin 0.8) in classes implementing {@link org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin} or annotated with {@link io.github.legacymoddingmc.unimixins.compat.api.RemapASMForMixin}</li>
+ * <p>Implemented as a direct constant-pool rewrite instead of driving an ASM library: the ASM version on the
+ * LaunchWrapper classpath varies (5.x on stock LaunchWrapper, 9.x under RetroFuturaBootstrap) and old versions reject
+ * newer class files ("Unsupported class major version 71" for the Java 27 bytecode this fork targets). Rewriting the
+ * Utf8 constants that hold internal names and type descriptors needs no ASM at all, keeps every other constant-pool
+ * index stable, and works for any class-file major version. Any parse failure fails open (the class is returned
+ * unchanged) instead of aborting its loading.</p>
  */
 
 public class ASMRemapperTransformer implements IClassTransformer {
@@ -31,6 +33,7 @@ public class ASMRemapperTransformer implements IClassTransformer {
     private static final String ASM_PACKAGE_LEGACY = "org/spongepowered/asm/lib/";
     private static final String ASM_PACKAGE_MBL = "org/spongepowered/libraries/org/objectweb/asm/";
     private static final String REMAP_ANNOTATION = "Lio/github/legacymoddingmc/unimixins/compat/api/RemapASMForMixin;";
+    private static final String MIXIN_CONFIG_PLUGIN = "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin";
 
     private static final List<String> ASM_PACKAGE_PREFIXES = Arrays.asList(
             ASM_PACKAGE_UNSHADED,
@@ -38,7 +41,7 @@ public class ASMRemapperTransformer implements IClassTransformer {
             ASM_PACKAGE_MBL
     );
 
-    private static String realASMPackagePrefix;
+    private static volatile String realASMPackagePrefix;
     private final BytePatternMatcher wrongAsmMatcher;
     private final BytePatternMatcher shadedAsmMatcher;
     private final BytePatternMatcher remapAnnotationMatcher;
@@ -75,126 +78,415 @@ public class ASMRemapperTransformer implements IClassTransformer {
         // class-file UTF8 constants store ASCII verbatim, so if the prefix does
         // not occur anywhere in the raw bytes it cannot occur in the constant
         // pool either. Only a positive hit (a superset of the real check below)
-        // falls through to the exact ClassReader-based logic, so remapping
-        // behaviour is unchanged - this merely avoids building a ClassReader
-        // (constant-pool index allocation) for the overwhelming majority of
-        // classes that reference no foreign ASM package at all.
+        // falls through to the exact constant-pool logic, so remapping
+        // behaviour is unchanged - this merely avoids parsing the overwhelming
+        // majority of classes that reference no foreign ASM package at all.
         if (!wrongAsmMatcher.matches(basicClass, 0, basicClass.length)) {
             return basicClass;
         }
 
-        ClassReader classReader = new ClassReader(basicClass);
+        try {
+            ParsedClassFile parsed = parseClassFile(basicClass);
 
-        boolean foundWrongAsm = matchUtf8Constant(classReader, basicClass, wrongAsmMatcher);
-        if (!foundWrongAsm) return basicClass;
+            if (!anyUtf8Matches(parsed, wrongAsmMatcher)) return basicClass;
 
-        boolean doRemap = matchUtf8Constant(classReader, basicClass, shadedAsmMatcher);
+            boolean doRemap = anyUtf8Matches(parsed, shadedAsmMatcher)
+                    || parsed.interfaces.contains(MIXIN_CONFIG_PLUGIN)
+                    || anyUtf8Matches(parsed, remapAnnotationMatcher);
 
-        if (!doRemap) {
-            for (String itf : classReader.getInterfaces()) {
-                if (itf.equals("org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin")) {
-                    doRemap = true;
-                    break;
-                }
+            if (!doRemap) {
+                return basicClass;
             }
-        }
 
-        if (!doRemap) {
-            doRemap = matchUtf8Constant(classReader, basicClass, remapAnnotationMatcher);
-        }
-
-        if (!doRemap) {
+            LOGGER.info("Transforming class {} to fit current mixin environment.", transformedName);
+            return remapClassFile(basicClass, parsed);
+        } catch (Exception e) {
+            // Fail open: an exception escaping transform() would abort loading
+            // of this class (and likely the whole game); leaving it unremapped
+            // at least lets classes that merely mention a foreign ASM prefix
+            // in passing load normally.
+            LOGGER.warn("Failed to remap ASM references in class {}, leaving it unchanged", transformedName, e);
             return basicClass;
         }
-
-        LOGGER.info("Transforming class {} to fit current mixin environment.", transformedName);
-        ClassWriter classWriter = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-        RemappingClassAdapter remapAdapter = new SpongepoweredASMRemappingAdapter(classWriter);
-        classReader.accept(remapAdapter, ClassReader.EXPAND_FRAMES);
-        return classWriter.toByteArray();
     }
 
-    private static boolean matchUtf8Constant(ClassReader classReader, byte[] basicClass, BytePatternMatcher matcher) {
-        final int itemCount = classReader.getItemCount();
-
-        // Constant pool entries start from index 1
-        for (int i = 1; i < itemCount; i++) {
-            final int itemOffset = classReader.getItem(i);
-
-            // Long and double take two CP slots, the second slot has no item
-            if (itemOffset == 0) {
-                continue;
-            }
-
-            // Only match the UTF8 constant (which tag is 1).
-            // getItem(i) points after the tag byte, i.e. at the first length byte.
-            // [tag][u2 length][bytes...]
-            if (basicClass[itemOffset - 1] != 1) {
-                continue;
-            }
-
-            // Length takes 2 bytes, so we read them and skip these 2 bytes
-            final int utfLen = classReader.readUnsignedShort(itemOffset);
-            final int utfStart = itemOffset + 2;
-
-            if (matcher.matches(basicClass, utfStart, utfLen)) {
+    private static boolean anyUtf8Matches(ParsedClassFile parsed, BytePatternMatcher matcher) {
+        for (CpEntry entry : parsed.entries) {
+            if (entry != null && entry.tag == 1 && matcher.matches(entry.utf8, 0, entry.utf8.length)) {
                 return true;
             }
         }
-
         return false;
+    }
+
+    private byte[] remapClassFile(byte[] bytes, ParsedClassFile parsed) {
+        final String realPrefix = getRealASMPackagePrefix();
+        final byte[] realPrefixBytes = realPrefix.getBytes(StandardCharsets.UTF_8);
+
+        final List<byte[]> wrongPrefixes = new ArrayList<byte[]>();
+        for (String prefix : ASM_PACKAGE_PREFIXES) {
+            if (!prefix.equals(realPrefix)) {
+                wrongPrefixes.add(prefix.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        final byte[][] wrongPrefixBytes = wrongPrefixes.toArray(new byte[0][]);
+
+        final ByteArrayOutputStream out = new ByteArrayOutputStream(bytes.length + 256);
+        // Header (magic, minor, major, constant_pool_count) is unchanged:
+        // remapping only rewrites Utf8 entry contents in place, so every
+        // constant-pool index keeps pointing at the same entry.
+        out.write(bytes, 0, 10);
+        for (int i = 1; i < parsed.entries.size(); i++) {
+            CpEntry entry = parsed.entries.get(i);
+            if (entry == null) {
+                continue; // second slot of a long/double entry: no bytes of its own
+            }
+            if (entry.tag == 1) {
+                byte[] remapped = remapUtf8Bytes(entry.utf8, wrongPrefixBytes, realPrefixBytes);
+                if (remapped != entry.utf8) {
+                    if (remapped.length > 0xFFFF) {
+                        throw new IllegalArgumentException("Remapped constant pool entry exceeds the Utf8 length limit");
+                    }
+                    out.write(1);
+                    out.write((remapped.length >>> 8) & 0xFF);
+                    out.write(remapped.length & 0xFF);
+                    out.write(remapped, 0, remapped.length);
+                    continue;
+                }
+            }
+            out.write(bytes, entry.offset, entry.length);
+        }
+        // Everything after the constant pool (access flags, fields, methods,
+        // attributes) references pool entries by index, not by byte offset.
+        out.write(bytes, parsed.cpEnd, bytes.length - parsed.cpEnd);
+        return out.toByteArray();
+    }
+
+    /**
+     * Replaces wrong ASM package prefixes in one Utf8 constant. Internal names
+     * appear at the very start of the entry; type descriptors and signatures
+     * carry them right after an {@code 'L'} (e.g.
+     * {@code "(Lorg/objectweb/asm/tree/ClassNode;)V"}), so both forms are
+     * rewritten. Returns the input array unchanged when nothing matched.
+     */
+    private static byte[] remapUtf8Bytes(byte[] utf8, byte[][] wrongPrefixes, byte[] realPrefix) {
+        ByteArrayOutputStream out = null;
+        int copiedUpTo = 0;
+        int i = 0;
+        while (i < utf8.length) {
+            int prefixLength = -1;
+            boolean afterL = false;
+            if (i == 0) {
+                prefixLength = wrongPrefixLengthAt(utf8, 0, wrongPrefixes);
+            }
+            if (prefixLength < 0 && utf8[i] == 'L') {
+                prefixLength = wrongPrefixLengthAt(utf8, i + 1, wrongPrefixes);
+                afterL = prefixLength >= 0;
+            }
+            if (prefixLength >= 0) {
+                if (out == null) {
+                    out = new ByteArrayOutputStream(utf8.length + 32);
+                }
+                // For the 'L' form, copy up to and including the 'L' itself;
+                // for the at-start form, copy nothing before the prefix.
+                out.write(utf8, copiedUpTo, i - copiedUpTo + (afterL ? 1 : 0));
+                out.write(realPrefix, 0, realPrefix.length);
+                i += prefixLength + (afterL ? 1 : 0);
+                copiedUpTo = i;
+                continue;
+            }
+            i++;
+        }
+        if (out == null) {
+            return utf8;
+        }
+        out.write(utf8, copiedUpTo, utf8.length - copiedUpTo);
+        return out.toByteArray();
+    }
+
+    private static int wrongPrefixLengthAt(byte[] bytes, int offset, byte[][] wrongPrefixes) {
+        for (byte[] prefix : wrongPrefixes) {
+            if (startsWith(bytes, offset, prefix)) {
+                return prefix.length;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean startsWith(byte[] bytes, int offset, byte[] prefix) {
+        if (offset < 0 || offset + prefix.length > bytes.length) {
+            return false;
+        }
+        for (int i = 0; i < prefix.length; i++) {
+            if (bytes[offset + i] != prefix[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String getRealASMPackagePrefix() {
         if(realASMPackagePrefix == null) {
             try {
-                ClassReader cr = new ClassReader(Launch.classLoader.getClassBytes("org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin"));
-                ClassNode cn = new ClassNode();
-                cr.accept(cn, 0);
-
-                for (MethodNode m : cn.methods) {
-                    if (m.name.equals("preApply")) {
-                        int classNodeDescStart = StringUtils.ordinalIndexOf(m.desc, "L", 2);
-                        int classNodeDescEnd = StringUtils.ordinalIndexOf(m.desc, "L", 3);
-                        String classNodeName = m.desc.substring(classNodeDescStart + 1, classNodeDescEnd - 1);
-                        realASMPackagePrefix = classNodeName.substring(0, classNodeName.indexOf("tree/ClassNode"));
-                        break;
-                    }
+                byte[] bytes = Launch.classLoader.getClassBytes("org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin");
+                if (bytes == null) {
+                    throw new IllegalArgumentException("IMixinConfigPlugin class bytes not found");
                 }
+                ParsedClassFile parsed = parseClassFile(bytes);
+                String desc = findMethodDescriptor(bytes, parsed, "preApply");
+                if (desc == null) {
+                    // Fail fast instead of silently generating remapped names with a bogus "UNKNOWN" prefix
+                    throw new IllegalStateException("IMixinConfigPlugin.preApply not found; cannot determine the package prefix of Mixin's shaded ASM");
+                }
+                int classNodeDescStart = nthIndexOf(desc, 'L', 2);
+                int classNodeDescEnd = nthIndexOf(desc, 'L', 3);
+                String classNodeName = desc.substring(classNodeDescStart + 1, classNodeDescEnd - 1);
+                realASMPackagePrefix = classNodeName.substring(0, classNodeName.indexOf("tree/ClassNode"));
+            } catch (IllegalStateException e) {
+                throw e;
             } catch (Exception e) {
                 LOGGER.error("Failed to determine real package prefix of Mixin's shaded ASM", e);
                 throw new IllegalStateException("Failed to determine real package prefix of Mixin's shaded ASM", e);
-            }
-
-            if(realASMPackagePrefix == null) {
-                // Fail fast instead of silently generating remapped names with a bogus "UNKNOWN" prefix
-                throw new IllegalStateException("IMixinConfigPlugin.preApply not found; cannot determine the package prefix of Mixin's shaded ASM");
             }
 
             LOGGER.debug("Resolved real package prefix to: " + realASMPackagePrefix);
         }
         return realASMPackagePrefix;
     }
-    
-    private static class SpongepoweredASMRemappingAdapter extends RemappingClassAdapter {
-        public SpongepoweredASMRemappingAdapter(ClassWriter classWriter) {
-            super(classWriter, SpongepoweredASMRemapper.INSTANCE);
+
+    private static String findMethodDescriptor(byte[] bytes, ParsedClassFile parsed, String methodName) {
+        int pos = parsed.cpEnd;
+        require(bytes, pos, 8);
+        pos += 6; // access_flags, this_class, super_class
+        int interfacesCount = readUnsignedShort(bytes, pos);
+        pos += 2 + 2 * interfacesCount;
+        pos = skipMembers(bytes, pos); // fields
+
+        require(bytes, pos, 2);
+        int methodsCount = readUnsignedShort(bytes, pos);
+        pos += 2;
+        for (int i = 0; i < methodsCount; i++) {
+            require(bytes, pos, 6);
+            int nameIndex = readUnsignedShort(bytes, pos + 2);
+            int descIndex = readUnsignedShort(bytes, pos + 4);
+            pos += 6;
+            if (methodName.equals(utf8Of(parsed.entries, nameIndex))) {
+                return utf8Of(parsed.entries, descIndex);
+            }
+            pos = skipAttributes(bytes, pos);
+        }
+        return null;
+    }
+
+    private static int skipMembers(byte[] bytes, int pos) {
+        require(bytes, pos, 2);
+        int count = readUnsignedShort(bytes, pos);
+        pos += 2;
+        for (int i = 0; i < count; i++) {
+            require(bytes, pos, 6);
+            pos += 6;
+            pos = skipAttributes(bytes, pos);
+        }
+        return pos;
+    }
+
+    private static int skipAttributes(byte[] bytes, int pos) {
+        require(bytes, pos, 2);
+        int count = readUnsignedShort(bytes, pos);
+        pos += 2;
+        for (int i = 0; i < count; i++) {
+            require(bytes, pos, 6);
+            long length = readUnsignedInt(bytes, pos + 2);
+            pos += 6;
+            if (length > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Attribute length out of range: " + length);
+            }
+            require(bytes, pos, (int) length);
+            pos += (int) length;
+        }
+        return pos;
+    }
+
+    private static String classNameOf(List<CpEntry> entries, int index) {
+        CpEntry entry = cpEntry(entries, index);
+        if (entry.tag != 7) {
+            throw new IllegalArgumentException("Constant pool entry " + index + " is not a class");
+        }
+        return utf8Of(entries, entry.index1);
+    }
+
+    private static String utf8Of(List<CpEntry> entries, int index) {
+        CpEntry entry = cpEntry(entries, index);
+        if (entry.tag != 1) {
+            throw new IllegalArgumentException("Constant pool entry " + index + " is not a Utf8");
+        }
+        return new String(entry.utf8, StandardCharsets.UTF_8);
+    }
+
+    private static CpEntry cpEntry(List<CpEntry> entries, int index) {
+        if (index <= 0 || index >= entries.size()) {
+            throw new IllegalArgumentException("Constant pool index out of range: " + index);
+        }
+        CpEntry entry = entries.get(index);
+        if (entry == null) {
+            throw new IllegalArgumentException("Constant pool index " + index + " has no entry (second slot of a long/double)");
+        }
+        return entry;
+    }
+
+    private static ParsedClassFile parseClassFile(byte[] bytes) {
+        if (bytes.length < 10 || readInt(bytes, 0) != 0xCAFEBABE) {
+            throw new IllegalArgumentException("Not a class file");
+        }
+        int cpCount = readUnsignedShort(bytes, 8);
+        List<CpEntry> entries = new ArrayList<CpEntry>(cpCount);
+        entries.add(null); // index 0 is unused
+
+        int pos = 10;
+        int i = 1;
+        while (i < cpCount) {
+            int entryOffset = pos;
+            require(bytes, pos, 1);
+            int tag = bytes[pos] & 0xFF;
+            pos++;
+
+            CpEntry entry = new CpEntry();
+            entry.tag = tag;
+            entry.offset = entryOffset;
+
+            switch (tag) {
+                case 1: { // CONSTANT_Utf8
+                    require(bytes, pos, 2);
+                    int len = readUnsignedShort(bytes, pos);
+                    pos += 2;
+                    require(bytes, pos, len);
+                    entry.utf8 = Arrays.copyOfRange(bytes, pos, pos + len);
+                    pos += len;
+                    break;
+                }
+                case 3: // CONSTANT_Integer
+                case 4: // CONSTANT_Float
+                    require(bytes, pos, 4);
+                    pos += 4;
+                    break;
+                case 5: // CONSTANT_Long
+                case 6: // CONSTANT_Double
+                    require(bytes, pos, 8);
+                    pos += 8;
+                    break;
+                case 7:  // CONSTANT_Class
+                case 8:  // CONSTANT_String
+                case 16: // CONSTANT_MethodType
+                case 19: // CONSTANT_Module
+                case 20: // CONSTANT_Package
+                    require(bytes, pos, 2);
+                    entry.index1 = readUnsignedShort(bytes, pos);
+                    pos += 2;
+                    break;
+                case 9:  // CONSTANT_Fieldref
+                case 10: // CONSTANT_Methodref
+                case 11: // CONSTANT_InterfaceMethodref
+                case 12: // CONSTANT_NameAndType
+                case 17: // CONSTANT_Dynamic
+                case 18: // CONSTANT_InvokeDynamic
+                    require(bytes, pos, 4);
+                    entry.index1 = readUnsignedShort(bytes, pos);
+                    entry.index2 = readUnsignedShort(bytes, pos + 2);
+                    pos += 4;
+                    break;
+                case 15: // CONSTANT_MethodHandle
+                    require(bytes, pos, 3);
+                    entry.index1 = bytes[pos] & 0xFF;
+                    entry.index2 = readUnsignedShort(bytes, pos + 1);
+                    pos += 3;
+                    break;
+                default:
+                    throw new IllegalArgumentException("Unknown constant pool tag " + tag + " at offset " + entryOffset);
+            }
+
+            entry.length = pos - entryOffset;
+            entries.add(entry);
+            if (tag == 5 || tag == 6) {
+                entries.add(null); // long/double entries occupy two pool slots
+                i++;
+            }
+            i++;
+        }
+
+        int cpEnd = pos;
+        require(bytes, pos, 6);
+        pos += 6; // access_flags, this_class, super_class
+        int interfacesCount = readUnsignedShort(bytes, pos);
+        pos += 2;
+        List<String> interfaces = new ArrayList<String>(interfacesCount);
+        for (int k = 0; k < interfacesCount; k++) {
+            require(bytes, pos, 2);
+            int index = readUnsignedShort(bytes, pos);
+            pos += 2;
+            interfaces.add(classNameOf(entries, index));
+        }
+
+        return new ParsedClassFile(entries, cpEnd, interfaces);
+    }
+
+    private static int nthIndexOf(String s, char c, int n) {
+        int from = 0;
+        int found = -1;
+        for (int i = 0; i < n; i++) {
+            found = s.indexOf(c, from);
+            if (found < 0) {
+                return -1;
+            }
+            from = found + 1;
+        }
+        return found;
+    }
+
+    private static void require(byte[] bytes, int offset, int length) {
+        if (offset < 0 || length < 0 || offset + length > bytes.length) {
+            throw new IllegalArgumentException("Truncated class file at offset " + offset);
         }
     }
 
-    private static class SpongepoweredASMRemapper extends Remapper {
+    private static int readUnsignedShort(byte[] bytes, int offset) {
+        require(bytes, offset, 2);
+        return ((bytes[offset] & 0xFF) << 8) | (bytes[offset + 1] & 0xFF);
+    }
 
-        public static final Remapper INSTANCE = new SpongepoweredASMRemapper();
+    private static int readInt(byte[] bytes, int offset) {
+        require(bytes, offset, 4);
+        return ((bytes[offset] & 0xFF) << 24)
+                | ((bytes[offset + 1] & 0xFF) << 16)
+                | ((bytes[offset + 2] & 0xFF) << 8)
+                | (bytes[offset + 3] & 0xFF);
+    }
 
-        @Override
-        public String map(String typeName) {
-            for(String s : ASM_PACKAGE_PREFIXES) {
-                if(typeName.startsWith(s)) {
-                    String newName = ASMRemapperTransformer.getRealASMPackagePrefix() + typeName.substring(s.length());
-                    return newName;
-                }
-            }
-            return super.map(typeName);
+    private static long readUnsignedInt(byte[] bytes, int offset) {
+        require(bytes, offset, 4);
+        return ((long) (bytes[offset] & 0xFF) << 24)
+                | ((long) (bytes[offset + 1] & 0xFF) << 16)
+                | ((long) (bytes[offset + 2] & 0xFF) << 8)
+                | (long) (bytes[offset + 3] & 0xFF);
+    }
+
+    private static class CpEntry {
+        int tag;
+        int offset;
+        int length;
+        byte[] utf8;
+        int index1;
+        int index2;
+    }
+
+    private static class ParsedClassFile {
+        final List<CpEntry> entries;
+        final int cpEnd;
+        final List<String> interfaces;
+
+        ParsedClassFile(List<CpEntry> entries, int cpEnd, List<String> interfaces) {
+            this.entries = entries;
+            this.cpEnd = cpEnd;
+            this.interfaces = interfaces;
         }
     }
 }
