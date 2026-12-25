@@ -1,4 +1,21 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JvmVendorSpec
+
+// TEMPORARY (Java 27 bytecode rollout): RFG 2.0.10's reobfuscator
+// (ReobfExceptor) bundles an ASM that rejects class file major version 71
+// ("Unsupported class file major version 71"), and this module is the only
+// one whose release jar goes through reobfuscation - so it stays on the
+// Java 8 toolchain until RFG ships an ASM with Java 27 support. Major 52
+// classes run unchanged on the JDK 27 runtime this fork targets, and the
+// combined jar still requires JDK 27 overall (every other module is
+// major 71). Remove this block once RFG's reobf reads major 71.
+java {
+	toolchain {
+		languageVersion.set(JavaLanguageVersion.of(8))
+		vendor.set(JvmVendorSpec.AZUL)
+	}
+}
 
 dependencies {
 	compileOnly('org.spongepowered:mixin:0.8.5')
