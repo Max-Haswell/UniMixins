@@ -74,7 +74,7 @@ task createMergedMcmodInfo() {
 			mergedJson += json
 		}
 
-		def desc = mergedJson.collect{ it.name.split(": ")[1]}.join("; ")
+		def desc = mergedJson.collect { (it.name.split(": ", 2)[1] ?: it.name) }.join("; ")
 		mergedJson = [
 				[
 				  modid: "unimixins",

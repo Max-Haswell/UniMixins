@@ -53,7 +53,9 @@ public class CrashReportEnhancer {
                 if (value instanceof Collection) {
                     @SuppressWarnings("unchecked")
                     Collection<IMixinInfo> mixins = (Collection<IMixinInfo>) value;
-                    return mixins;
+                    // Defensive copy: the field belongs to Mixin's ClassInfo
+                    // cache and may be mutated by concurrent transforms.
+                    return new ArrayList<IMixinInfo>(mixins);
                 }
             }
         } catch (Exception e) {
@@ -94,7 +96,9 @@ public class CrashReportEnhancer {
 
         Throwable th = crashReport.getCrashCause();
 
-        while(th != null) {
+        // Bounded walk: a (crafted or buggy) cause cycle must not hang the
+        // crash reporter forever.
+        for(int depth = 0; th != null && depth < 100; depth++) {
             if(th instanceof ClassNotFoundException) {
                 String msg = th.getMessage();
                 if(msg != null && !msg.isEmpty()) {

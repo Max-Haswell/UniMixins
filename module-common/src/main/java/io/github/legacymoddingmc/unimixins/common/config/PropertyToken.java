@@ -36,8 +36,8 @@ public class PropertyToken {
     }
 
     public void setComment(List<String> comment) {
-        if(!comment.equals(this.comment)) {
-            this.comment = ImmutableList.copyOf(comment);
+        if(!Objects.equals(comment, this.comment)) {
+            this.comment = comment == null ? ImmutableList.<String>of() : ImmutableList.copyOf(comment);
             this.dirty = true;
         }
     }
@@ -47,7 +47,7 @@ public class PropertyToken {
     }
 
     public void setKey(String key) {
-        if(!key.equals(this.key)) {
+        if(!Objects.equals(key, this.key)) {
             this.key = key;
             this.dirty = true;
         }
@@ -58,7 +58,7 @@ public class PropertyToken {
     }
 
     public void setValue(String value) {
-        if(!value.equals(this.value)) {
+        if(!Objects.equals(value, this.value)) {
             this.value = value;
             this.dirty = true;
         }
@@ -76,7 +76,7 @@ public class PropertyToken {
     public boolean equals(Object obj) {
         if (obj instanceof PropertyToken) {
             PropertyToken o = (PropertyToken) obj;
-            return comment.equals(o.comment) && key.equals(o.key) && value.equals(o.value);
+            return Objects.equals(comment, o.comment) && Objects.equals(key, o.key) && Objects.equals(value, o.value);
         }
         return super.equals(obj);
     }

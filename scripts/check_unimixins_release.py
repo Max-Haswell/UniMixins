@@ -14,7 +14,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from check_upstream import githubApi, isProbablyAVersion, version_key
+from check_upstream import isProbablyAVersion, lastVersionTag, version_key
 
 UPSTREAM_REPO = "LegacyModdingMC/UniMixins"
 DEFAULT_CURRENT_FILE = "upstream-version.txt"
@@ -50,8 +50,10 @@ def read_current_version(path):
 
 
 def fetch_latest_tag(owner_and_repo):
-    tags = githubApi(f"/repos/{owner_and_repo}/tags?per_page=100")
-    return latest_tag_name([tag["name"] for tag in tags])
+    # Reuse check_upstream's paginated tag walk: a single /tags page
+    # (per_page=100) could silently miss the newest tag once a repo has
+    # more than one page of tags.
+    return lastVersionTag(owner_and_repo)
 
 
 def repo_root():

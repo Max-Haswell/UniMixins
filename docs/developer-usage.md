@@ -1,8 +1,8 @@
 # Developer usage
 
-To publish a release, you must publish a **draft release** (not pre-release) on GitHub. Make sure to create a tag (or pick the latest one if you screwed up the release), autogenerate (or manually write, I suppose) the description, and set it as the latest release. 
+Releases are fully automatic in this fork: every push to any branch triggers the `Release` workflow, which computes the next numeric tag (`v<N>` after the highest existing one), builds the mod, and publishes a GitHub release named `UniMixins-All - v<N>` with the single combined asset `+UniMixins.All-v<N>.jar`. Pushing a tag manually also works (the pushed tag becomes the release version as-is), and a release can be cut on demand via the workflow's `workflow_dispatch` trigger. No manual tagging, drafts, or attaching assets are needed.
 
-If that doesn't get the GH action to build the mod, attach it to the release, and mark it un-draft, please figure out what broke and correct this section.
+The release notes are generated from the commit subjects since the previous `v<N>` tag, so write commit subjects as the descriptions you want to see in the release table.
 
 An example mod showcasing the mod's various features is available in the `example-*` branches of the repo:
 - [`example-fg-g4`](https://github.com/LegacyModdingMC/UniMixins/tree/example-fg-g4) - ForgeGradle-based build script with Gradle 4

@@ -78,6 +78,9 @@ def getCommitVersion() {
 	}
 
 	ver = ver.trim()
+	if (!ver) {
+		return "UNKNOWN"
+	}
 	if (ver.charAt(0) == 'v') {
 		ver = ver.substring(1)
 	}

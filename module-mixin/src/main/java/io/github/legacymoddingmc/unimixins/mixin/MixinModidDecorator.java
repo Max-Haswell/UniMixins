@@ -24,7 +24,7 @@ public final class MixinModidDecorator {
 
     public static final String KEY_MOD_ID = "fabric-modId";
 
-    private static Map<String, String> jarNameToModid;
+    private static volatile Map<String, String> jarNameToModid;
 
     private MixinModidDecorator() {}
 
