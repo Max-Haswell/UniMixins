@@ -82,7 +82,7 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
                 try {
                     obj = Reflection.pluginWrapperClass.isInstance(tweak) ? Reflection.coreModInstanceField.get(tweak) : tweak;
                     if (obj != null) {
-                        loadedCoremods.add(obj.toString().split("@")[0]);
+                        loadedCoremods.add(coremodName(obj));
                     }
                 } catch (Exception e) {
                     LOGGER.debug("Failed to identify tweaker {}", tweak, e);
@@ -93,12 +93,22 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
         for (Object coremod : coremodList) {
             try {
                 Object theMod = Reflection.coreModInstanceField.get(coremod);
-                loadedCoremods.add(theMod.toString().split("@")[0]);
+                loadedCoremods.add(coremodName(theMod));
             } catch (Exception e) {
                 LOGGER.debug("Failed to identify coremod {}", coremod, e);
             }
         }
         return loadedCoremods;
+    }
+
+    // Default Object.toString() is "fully.qualified.Name@hashCode"; the
+    // coremod identifier is the part before '@'. indexOf avoids compiling a
+    // regex (String.split) for every tweak/coremod - same result, including
+    // the no-'@' case where the whole string is the identifier.
+    private static String coremodName(Object obj) {
+        String s = obj.toString();
+        int at = s.indexOf('@');
+        return at >= 0 ? s.substring(0, at) : s;
     }
 
     @Override
