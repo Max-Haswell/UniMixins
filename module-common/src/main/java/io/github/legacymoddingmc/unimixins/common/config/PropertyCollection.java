@@ -23,8 +23,6 @@ class PropertyCollection {
         List<String> comment = new ArrayList<>();
         String prop = "";
 
-        List<String> keyOrder = new ArrayList<>();
-
         if (file.exists()) {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
                 int lineNumber = 0;
@@ -44,8 +42,6 @@ class PropertyCollection {
                         try {
                             PropertyToken token = new PropertyToken(comment, prop);
                             properties.put(token.getKey(), token);
-
-                            keyOrder.add(token.getKey());
                         } catch (IllegalArgumentException e) {
                             // A single malformed line (e.g. hand-edited without '=') must not kill startup
                             LOGGER.warn("Skipping invalid property at {}:{}: {}", file, lineNumber, prop);

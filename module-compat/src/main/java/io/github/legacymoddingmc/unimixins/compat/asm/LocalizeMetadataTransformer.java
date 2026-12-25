@@ -42,7 +42,7 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
         if (basicClass == null) {
             return null;
         }
-        if (transformedName.equals("cpw.mods.fml.common.discovery.MetadataCollection")) {
+        if ("cpw.mods.fml.common.discovery.MetadataCollection".equals(transformedName)) {
             return doTransform(basicClass);
         }
         return basicClass;
@@ -115,6 +115,7 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
         private static volatile Field versionField;
         private static volatile Field descriptionField;
         private static volatile Boolean russianCache;
+        private static volatile boolean failureLogged;
 
         public static void localize(Object collection) {
             try {
@@ -148,23 +149,31 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
                     }
                 }
             } catch (Throwable t) {
-                // Localisation is cosmetic; never break mod discovery over it.
-                LOGGER.warn("Failed to localize UniMixins mod metadata descriptions", t);
+                // Localisation is cosmetic; never break mod discovery over
+                // it. Log only once: a persistent reflective failure would
+                // otherwise repeat this warning for every discovered jar.
+                if (!failureLogged) {
+                    failureLogged = true;
+                    LOGGER.warn("Failed to localize UniMixins mod metadata descriptions", t);
+                }
             }
         }
 
         private static boolean isRussian() {
             Boolean cached = russianCache;
-            if (cached != null) {
-                return cached;
+            if (cached != null && cached) {
+                return true;
             }
             // Probe the game language first, then JVM/OS locale. Mod
             // discovery runs before the client's language files are fully
-            // loaded in some launchers, so any Russian signal wins. The
-            // client language is fixed before discovery starts, so the
-            // result is cached for the rest of the process.
+            // loaded in some launchers, so any Russian signal wins. Only a
+            // positive result is cached: a negative one may simply mean the
+            // client language was not set yet at first probe, and the probe
+            // is cheap (three string checks) compared to mod discovery.
             boolean result = probeRussian();
-            russianCache = result;
+            if (result) {
+                russianCache = Boolean.TRUE;
+            }
             return result;
         }
 

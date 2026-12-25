@@ -45,7 +45,11 @@ public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
                         File agentFile = new File(agent);
                         String name = agentFile.getName();
                         if (name.toLowerCase(Locale.ROOT).contains("unimixins")) {
-                            uniMixinsJavaAgentJars.add(agentFile);
+                            // Store the canonical file: ModCandidate files from
+                            // discovery are absolute, while the agent argument
+                            // may be relative - raw File.equals would then
+                            // never match and the duplicate would survive.
+                            uniMixinsJavaAgentJars.add(agentFile.getCanonicalFile());
                         }
                     }
                 }
@@ -63,7 +67,7 @@ public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
             return null;
         }
 
-        if(transformedName.equals("cpw.mods.fml.common.discovery.ModDiscoverer")) {
+        if("cpw.mods.fml.common.discovery.ModDiscoverer".equals(transformedName)) {
             basicClass = doTransformModDiscoverer(basicClass);
         }
         return basicClass;
@@ -103,7 +107,8 @@ public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
 
                 Map<File, List<ModCandidate>> modCandidatesByFile = new HashMap<>();
                 for(ModCandidate mc : candidates) {
-                    modCandidatesByFile.computeIfAbsent(getModContainer(mc), x -> new ArrayList<>()).add(mc);
+                    // Canonical key, to match the canonical agent jar files
+                    modCandidatesByFile.computeIfAbsent(getModContainer(mc).getCanonicalFile(), x -> new ArrayList<>()).add(mc);
                 }
 
                 for(Map.Entry<File, List<ModCandidate>> e : modCandidatesByFile.entrySet()) {

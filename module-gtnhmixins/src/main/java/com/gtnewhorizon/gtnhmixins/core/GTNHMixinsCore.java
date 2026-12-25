@@ -120,6 +120,10 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
                         GTNHMixins.log("Loading mixins from IEarlyMixinLoader [{}]", theMod.getClass().getName());
                         final IEarlyMixinLoader loader = (IEarlyMixinLoader) theMod;
                         final String mixinConfig = loader.getMixinConfig();
+                        if (mixinConfig == null) {
+                            GTNHMixins.LOGGER.warn("IEarlyMixinLoader {} returned a null mixin config, skipping it", loader.getClass().getName());
+                            continue;
+                        }
                         final Config config = Config.create(mixinConfig, null);
                         final List<String> mixins = loader.getMixins(loadedCoremods);
                         if (mixins == null) {
@@ -132,8 +136,11 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
                         Reflection.mixinClassesField.set(Reflection.configField.get(config), mixins);
                         Reflection.registerConfigurationMethod.invoke(null, config);
                     }
-                } catch (ReflectiveOperationException e) {
-                    GTNHMixins.LOGGER.error("Unexpected error", e);
+                } catch (Exception e) {
+                    // A misbehaving IEarlyMixinLoader (throwing from
+                    // getMixinConfig()/getMixins(), or failing reflectively)
+                    // must not abort injectData for the remaining coremods.
+                    GTNHMixins.LOGGER.error("Failed to load mixins from IEarlyMixinLoader coremod {}, skipping it", coremod, e);
                 }
             }
         }

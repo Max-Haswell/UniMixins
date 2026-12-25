@@ -60,6 +60,9 @@ public class ASMRemapperTransformer implements IClassTransformer {
         if (basicClass == null) {
             return null;
         }
+        if (transformedName == null) {
+            return basicClass;
+        }
         if (transformedName.startsWith("io.github.legacymoddingmc.unimixins.compat.asm.")
             || transformedName.startsWith("com.google.")
             || transformedName.startsWith("org.apache.")

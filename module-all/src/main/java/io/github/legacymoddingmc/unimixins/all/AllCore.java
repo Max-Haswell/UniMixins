@@ -80,7 +80,14 @@ public class AllCore implements IFMLLoadingPlugin {
     public String[] getASMTransformerClass() {
         List<String> classes = new ArrayList<>();
         for(IFMLLoadingPlugin p : embeddedCorePluginInstances) {
-            for(String s : p.getASMTransformerClass()) {
+            // The IFMLLoadingPlugin contract allows returning null here
+            // (FML itself null-checks); guard so a future module returning
+            // null cannot take down coremod loading with an NPE.
+            String[] transformers = p.getASMTransformerClass();
+            if(transformers == null) {
+                continue;
+            }
+            for(String s : transformers) {
                 classes.add(s);
             }
         }

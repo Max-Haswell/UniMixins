@@ -24,7 +24,7 @@ public class HackClasspathModDiscoveryTransformer implements IClassTransformer {
         if(basicClass == null) {
             return null;
         }
-        if(transformedName.equals("cpw.mods.fml.common.discovery.ModDiscoverer")) {
+        if("cpw.mods.fml.common.discovery.ModDiscoverer".equals(transformedName)) {
             basicClass = doTransformModDiscoverer(basicClass);
         }
         return basicClass;

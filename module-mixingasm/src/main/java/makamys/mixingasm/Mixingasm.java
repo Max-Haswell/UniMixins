@@ -142,9 +142,13 @@ public class Mixingasm {
         // for the *_default.txt file only - has not opted out via an
         // active :doNotReplace line. Non-default files without markers
         // are user-editable and left untouched for backwards compatibility.
+        // Note: no blanket isEmpty() check for the user-editable files - a
+        // comments-only (effectively empty) inclusion/exclusion list is a
+        // legitimate state and must not be rewritten on every launch. An
+        // empty *_default.txt is still caught by the :doNotReplace check
+        // below, since an empty list contains no opt-out marker.
         boolean overwrite = lines == null
                 || lines.contains(":replaceableFile")
-                || lines.isEmpty()
                 || (name.endsWith("_default.txt") && !lines.contains(":doNotReplace"));
 
         if(overwrite) {

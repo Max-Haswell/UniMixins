@@ -72,7 +72,9 @@ public final class MixinModidDecorator {
                     if (metas != null && !metas.isEmpty()) {
                         String modid = metas.get(0).modid;
                         if (modid != null) {
-                            map.put(fileName, createUniqueModid(modid, map.values()));
+                            // putIfAbsent: two jars sharing one file name must
+                            // not let the later one clobber the first modid
+                            map.putIfAbsent(fileName, createUniqueModid(modid, map.values()));
                         }
                     }
                 } catch (Exception e) {
