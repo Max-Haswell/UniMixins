@@ -32,8 +32,11 @@
  * higher are legitimately supported and must not trigger the "requested
  * compatibility level is higher than the level supported by LaunchWrapper"
  * warning. The upstream class is excluded from the UniMix dependency jar and this
- * copy is fed through the same ASM/Guava relocation as the rest of Mixin (see the
- * serviceJar step in module-mixin/build.gradle).
+ * copy is relocated on build like the rest of Mixin (see the serviceJar step in
+ * module-mixin/build.gradle): ASM into org.spongepowered.asm.lib and Guava into
+ * org.spongepowered.include.com.google, matching UniMix's own shading of
+ * MixinServiceAbstract - relocating Guava anywhere else breaks inherited method
+ * descriptors such as getContainersFromAgents(ImmutableList.Builder).
  */
 package org.spongepowered.asm.service.mojang;
 

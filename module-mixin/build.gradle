@@ -147,10 +147,20 @@ flavors.each {
 		include 'org/spongepowered/asm/bridge/*'
 	}
 
-	// 2b. Relocate UniMixins' replacement MixinServiceLaunchWrapper exactly like
-	// the mixinJar step relocates the rest of Mixin (ASM + Guava), so step 3 can
-	// mix the relocated copy back in without the unrelocated one from the main
-	// source set leaking into the final jar.
+	// 2b. Relocate UniMixins' replacement MixinServiceLaunchWrapper (ASM + Guava)
+	// so step 3 can mix the relocated copy back in without the unrelocated one
+	// from the main source set leaking into the final jar.
+	//
+	// The Guava target MUST match the package the flavour's runtime
+	// MixinServiceAbstract was shaded into, because inherited method
+	// descriptors (e.g. getContainersFromAgents(ImmutableList.Builder)) are
+	// compared by exact descriptor at runtime: UniMix shades Guava into
+	// org.spongepowered.include.com.google (its stagingJar relocation), and
+	// the mixinJar step's com.google -> libraries relocation is a no-op for
+	// UniMix classes (already include-prefixed), so relocating our copy to
+	// "libraries" produced a NoSuchMethodError on getContainersFromAgents.
+	// Stock SpongePowered/Fabric Mixin shade Guava into "libraries" instead.
+	def serviceGuavaRelocation = mixinFlavor == "unimix" ? 'org.spongepowered.include.com.google' : 'org.spongepowered.libraries.com.google'
 	task("serviceJar${_flavor}", type: ShadowJar) {
 		destinationDirectory.set(file("build/tmp"))
 		archiveClassifier.set("tmpService${_flavor}")
@@ -158,7 +168,7 @@ flavors.each {
 			include 'org/spongepowered/asm/service/mojang/MixinServiceLaunchWrapper.class'
 		}
 		relocate 'org.objectweb.asm', 'org.spongepowered.asm.lib'
-		relocate 'com.google', 'org.spongepowered.libraries.com.google'
+		relocate 'com.google', serviceGuavaRelocation
 	}
 
 	// 3. Combine the two jars
