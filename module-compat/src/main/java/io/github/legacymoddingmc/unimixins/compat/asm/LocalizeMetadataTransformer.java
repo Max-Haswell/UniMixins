@@ -208,7 +208,37 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
             }
             String modId = (String) modIdObj;
 
-            String version = "";
+            // The version is only read for the modules whose Russian text
+            // embeds it: localize() runs once per discovered jar, so reading
+            // it reflectively for every other mod (and for the modules whose
+            // text does not use it) was pure overhead.
+            switch (modId) {
+                case "unimixins":
+                    return "UniMixins — единый (композитный) jar, состоящий из следующих модулей:\n"
+                            + "Mixin (UniMix); Совместимость; Mixingasm; SpongeMixins; MixinBooterLegacy; GTNHMixins; MixinExtras.\n"
+                            + "Авторы оригинала: makamys";
+                case "unimixins-mixin":
+                    return "Модуль UniMixins, предоставляющий форк Mixin — UniMix (версия: " + metadataVersion(metadata) + ").";
+                case "unimixins-compat":
+                    return "Модуль UniMixins, улучшающий совместимость и помогающий в отладке крашей.";
+                case "unimixins-compatfuture":
+                    return "Модуль UniMixins, делающий мод пригодным для использования на версиях 1.8.9 ~ 1.12.2.";
+                case "mixingasm":
+                    return "Модуль UniMixins, реализующий Mixingasm (версия: " + metadataVersion(metadata) + ").";
+                case "spongemixins":
+                    return "Модуль UniMixins, эмулирующий SpongeMixins (версия: " + metadataVersion(metadata) + ").";
+                case "mixinbooterlegacy":
+                    return "Модуль UniMixins, предоставляющий возможности MixinBooterLegacy и MixinExtras в пакете MixinBooterLegacy.";
+                case "gtnhmixins":
+                    return "Модуль UniMixins, предоставляющий дополнения GTNHMixins и MixinExtras в пакете GTNH.\nЗависит от: SpongeMixins";
+                case "mixinextras":
+                    return "Модуль UniMixins, предоставляющий MixinExtras (версия: " + metadataVersion(metadata) + ").";
+                default:
+                    return null;
+            }
+        }
+
+        private static String metadataVersion(Object metadata) {
             try {
                 Field verField = versionField;
                 if (verField == null) {
@@ -216,35 +246,9 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
                     versionField = verField;
                 }
                 Object versionObj = verField.get(metadata);
-                if (versionObj instanceof String) {
-                    version = (String) versionObj;
-                }
+                return versionObj instanceof String ? (String) versionObj : "";
             } catch (Exception ignored) {
-            }
-
-            switch (modId) {
-                case "unimixins":
-                    return "UniMixins — единый (композитный) jar, состоящий из следующих модулей:\n"
-                            + "Mixin (UniMix); Совместимость; Mixingasm; SpongeMixins; MixinBooterLegacy; GTNHMixins; MixinExtras.\n"
-                            + "Авторы оригинала: makamys";
-                case "unimixins-mixin":
-                    return "Модуль UniMixins, предоставляющий форк Mixin — UniMix (версия: " + version + ").";
-                case "unimixins-compat":
-                    return "Модуль UniMixins, улучшающий совместимость и помогающий в отладке крашей.";
-                case "unimixins-compatfuture":
-                    return "Модуль UniMixins, делающий мод пригодным для использования на версиях 1.8.9 ~ 1.12.2.";
-                case "mixingasm":
-                    return "Модуль UniMixins, реализующий Mixingasm (версия: " + version + ").";
-                case "spongemixins":
-                    return "Модуль UniMixins, эмулирующий SpongeMixins (версия: " + version + ").";
-                case "mixinbooterlegacy":
-                    return "Модуль UniMixins, предоставляющий возможности MixinBooterLegacy и MixinExtras в пакете MixinBooterLegacy.";
-                case "gtnhmixins":
-                    return "Модуль UniMixins, предоставляющий дополнения GTNHMixins и MixinExtras в пакете GTNH.\nЗависит от: SpongeMixins";
-                case "mixinextras":
-                    return "Модуль UniMixins, предоставляющий MixinExtras (версия: " + version + ").";
-                default:
-                    return null;
+                return "";
             }
         }
     }
