@@ -101,6 +101,12 @@ jobs:
           # so write them in Russian as natural sentences - exactly as
           # they should read in the table, with no category prefixes
           # at the start (no "Fix:", no "Релизы:", no "Аудит:", etc.).
+          # One change per row: prefer one change per commit (then the
+          # commit subject is a single short sentence). If a commit does
+          # bundle several changes, separate them in the subject with
+          # " • " (or "; ") - the generator below emits each fragment as
+          # its own row instead of cramming the whole list into one line.
+          # Commas are NOT separators: keep subordinate clauses intact.
           REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
           if [ -n "${PREV_TAG}" ]; then
             RANGE="${PREV_TAG}..HEAD"
@@ -116,13 +122,22 @@ jobs:
             row=0
             while IFS="$(printf '\t')" read -r full subject; do
               [ -n "${full}" ] || continue
-              row=$((row + 1))
               short=$(printf '%s' "${full}" | cut -c1-7)
               # Safety net: never let an internal "Аудит:" label leak into
               # the published description - strip it if a commit subject
               # nevertheless starts with one.
-              desc=$(printf '%s' "${subject}" | sed -E 's/^Аудит[[:space:]]*(\([^)]*\))?[[:space:]]*(—|:)[[:space:]]*//; s/^Audit[[:space:]]*(\([^)]*\))?[[:space:]]*:[[:space:]]*//' | sed 's/|/\\|/g')
-              printf '| %s | %s | [%s](%s/commit/%s) |\n' "${row}" "${desc}" "${short}" "${REPO_URL}" "${full}"
+              clean_subject=$(printf '%s' "${subject}" | sed -E 's/^Аудит[[:space:]]*(\([^)]*\))?[[:space:]]*(—|:)[[:space:]]*//; s/^Audit[[:space:]]*(\([^)]*\))?[[:space:]]*:[[:space:]]*//')
+              # One change per row: split the subject into fragments on
+              # the explicit " • " / "; " separators (see note above) and
+              # emit each fragment as its own row, repeating the commit
+              # link. Subjects without separators yield exactly one row.
+              fragments=$(printf '%s' "${clean_subject}" | sed 's/ • /\n/g; s/; /\n/g')
+              while IFS= read -r desc; do
+                [ -n "${desc}" ] || continue
+                row=$((row + 1))
+                desc=${desc//|/\\|}
+                printf '| %s | %s | [%s](%s/commit/%s) |\n' "${row}" "${desc}" "${short}" "${REPO_URL}" "${full}"
+              done <<< "${fragments}"
             done < <(git log --format='%H%x09%s' "${RANGE}" | head -100)
             if [ "${row}" -eq 0 ]; then
               short=$(git rev-parse --short=7 HEAD)
