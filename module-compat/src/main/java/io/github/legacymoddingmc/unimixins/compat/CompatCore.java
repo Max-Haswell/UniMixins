@@ -52,6 +52,8 @@ public class CompatCore implements IFMLLoadingPlugin {
         if(Boolean.parseBoolean(System.getProperty("unimixins.compat.hackClasspathModDiscovery", "false"))) {
             classes.add("io.github.legacymoddingmc.unimixins.compat.asm.HackClasspathModDiscoveryTransformer");
         }
+        // Cosmetic: the mod list shows the version twice ("v14 (@14@)").
+        classes.add("io.github.legacymoddingmc.unimixins.compat.asm.GuiModListVersionTransformer");
         return classes.toArray(new String[0]);
     }
 
