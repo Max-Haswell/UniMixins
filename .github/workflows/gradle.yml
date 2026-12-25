@@ -2,11 +2,10 @@
 # The build migrated to RetroFuturaGradle (see buildscript/forge-1.7.gradle):
 # Gradle itself runs on JDK 27 (pinned in gradle/gradle-daemon-jvm.properties;
 # Java 27 daemon support requires Gradle 9.8+), while
-# compilation uses a Java 27 toolchain (this fork's launcher bundles JDK 27,
-# so jars carry Java 27 bytecode). Both JDKs are installed here (8 only for the
-# legacy publish/ subproject); the gradle/actions/setup-gradle action
-# registers them as Gradle toolchain installations so the daemon JVM
-# criteria and the Java 27 toolchain resolve.
+# compilation uses an auto-provisioned Java 8 toolchain - Minecraft
+# 1.7.10 mods must be Java 8 bytecode. Both JDKs are installed here; the
+# gradle/actions/setup-gradle action registers them as Gradle toolchain
+# installations so the daemon JVM criteria and the Java 8 toolchain resolve.
 
 name: Java CI with Gradle
 
@@ -21,7 +20,7 @@ jobs:
     - uses: actions/checkout@v5
       with:
         fetch-depth: 0
-    - name: Set up JDKs (27 = daemon + compilation, 8 = legacy publish subproject)
+    - name: Set up JDKs (8 = compilation toolchain, 27 = Gradle daemon JVM)
       uses: actions/setup-java@v5
       with:
         distribution: 'zulu'
@@ -58,13 +57,8 @@ jobs:
         for path in sorted(glob.glob("build/tmp/ci/*.jar")):
             with zipfile.ZipFile(path) as z:
                 names = z.namelist()
-                major = "-"
-                for n in names:
-                    if n.endswith(".class"):
-                        major = int.from_bytes(z.read(n)[6:8], "big")
-                        break
             mc = sum(1 for n in names if n.startswith("net/minecraft/"))
-            lines.append(f"{os.path.basename(path)}: {os.path.getsize(path)} bytes, {len(names)} entries, {mc} minecraft entries, class major {major}")
+            lines.append(f"{os.path.basename(path)}: {os.path.getsize(path)} bytes, {len(names)} entries, {mc} minecraft entries")
         text = "; ".join(lines).replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
         print(f"::warning title=artifact-contents::{text}")
         PYEOF

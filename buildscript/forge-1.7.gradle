@@ -1,10 +1,9 @@
 /** Common code for Forge 1.7.10 builds.
  *
  * Migrated from ForgeGradle 1.2 (anatawa12 fork) to RetroFuturaGradle (RFG).
- * Gradle runs on JDK 27 (see gradle/gradle-daemon-jvm.properties), and
- * compilation uses a Java 27 toolchain: this fork's launcher bundles
- * JDK 27 and everything (launcher, mods, server) runs on it, so the
- * produced jars carry Java 27 bytecode (class file major version 71).
+ * Gradle runs on a modern JDK (see gradle/gradle-daemon-jvm.properties), but
+ * compilation uses a Java 8 toolchain (Azul, auto-provisioned via foojay):
+ * Minecraft 1.7.10 requires Java 8 bytecode in the produced jars.
  *
  * Behaviour preserved from the ForgeGradle setup:
  *  - project version comes from `git describe --tags --dirty` (leading "v"
@@ -221,13 +220,12 @@ tasks.named("compileJava") {
 	dependsOn "stripFml112Universal"
 }
 
-// Compile with a Java 27 toolchain: the project's launcher bundles JDK 27
-// and mods/server run on it exclusively, so modules target Java 27
-// bytecode. No vendor is pinned, so any local JDK 27 works (foojay
-// auto-provisions one when none is installed).
+// Compile with a Java 8 toolchain regardless of the JDK running Gradle
+// (Azul covers the most platforms, crucially including macOS arm64).
 java {
 	toolchain {
-		languageVersion.set(JavaLanguageVersion.of(27))
+		languageVersion.set(JavaLanguageVersion.of(8))
+		vendor.set(JvmVendorSpec.AZUL)
 	}
 }
 

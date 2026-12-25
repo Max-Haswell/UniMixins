@@ -113,7 +113,7 @@ The Fabric fork of Mixin is more actively maintained than the upstream fork, and
 
 When editing the source code of modules, please document your changes in the module's CREDITS file. This allows people to easily see what we have changed, and lets other developers know what changes they have to keep in mind when syncing with upstream.
 
-The build runs on Gradle 9.9 with a JDK 27 daemon (pinned in `gradle/gradle-daemon-jvm.properties`), and compilation targets Java 27 bytecode via a JDK 27 toolchain: this project's launcher bundles JDK 27 and everything runs on it. Just run `./gradlew build` with a JDK 27 installed.
+The build runs on Gradle 9.9 with a JDK 27 daemon (pinned in `gradle/gradle-daemon-jvm.properties`), while compilation targets Java 8 bytecode via an auto-provisioned Azul JDK 8 toolchain (Minecraft 1.7.10 requires Java 8 jars). Just run `./gradlew build` with a JDK 27 installed.
 
 ### Useful commands
 

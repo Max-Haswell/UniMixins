@@ -54,9 +54,8 @@ pluginManagement {
 }
 
 plugins {
-    // Java toolchain provisioning fallback (foojay) when no suitable local
-    // JDK is installed; Gradle itself runs on the JDK 27 daemon pinned in
-    // gradle/gradle-daemon-jvm.properties, and compilation uses JDK 27.
+    // Automatic Java 8 toolchain provisioning (Azul) for compilation; Gradle
+    // itself runs on the JDK 27 daemon pinned in gradle/gradle-daemon-jvm.properties.
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
