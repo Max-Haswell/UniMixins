@@ -26,6 +26,22 @@ public final class MixinBooterLegacyPlugin implements IFMLLoadingPlugin {
 
     public static final Logger LOGGER = LogManager.getLogger("MixinBooter");
 
+    // All FML coremod wrappers share one class, so cache the reflective
+    // handle instead of looking the field up (and forcing accessibility)
+    // for every coremod in injectData.
+    private static Class<?> cachedCoreModInstanceClass;
+    private static Field cachedCoreModInstanceField;
+
+    private static synchronized Field coreModInstanceField(Class<?> cls) throws Exception {
+        if (cachedCoreModInstanceField == null || cachedCoreModInstanceClass != cls) {
+            Field field = cls.getField("coreModInstance");
+            field.setAccessible(true);
+            cachedCoreModInstanceField = field;
+            cachedCoreModInstanceClass = cls;
+        }
+        return cachedCoreModInstanceField;
+    }
+
     static {
         LOGGER.info("MixinBootstrap Initializing...");
         MixinBooterLegacyModule.init();
@@ -56,9 +72,7 @@ public final class MixinBooterLegacyPlugin implements IFMLLoadingPlugin {
             // noinspection rawtypes
             for (Object coremod : (List)coremodList) {
                 try {
-                    Field field = coremod.getClass().getField("coreModInstance");
-                    field.setAccessible(true);
-                    Object theMod = field.get(coremod);
+                    Object theMod = coreModInstanceField(coremod.getClass()).get(coremod);
                     if (theMod instanceof IEarlyMixinLoader) {
                         IEarlyMixinLoader loader = (IEarlyMixinLoader)theMod;
                         for (String mixinConfig : loader.getMixinConfigs()) {
