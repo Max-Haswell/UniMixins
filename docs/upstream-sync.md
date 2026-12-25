@@ -72,5 +72,6 @@ python3 scripts/check_unimixins_release.py
    (Hodgepodge, BugTorch, GregTech 6, …) in a real 1.7.10 instance — the
    mixin/ASM behaviour cannot be fully covered by unit tests.
 
-6. Ship it the usual way for this fork (version/tag + draft-release
-   changelog workflow in `docs/developer-usage.md`).
+6. Ship it the usual way for this fork: just push - the `Release`
+   workflow automatically cuts the next `v<N>` release (see
+   `docs/developer-usage.md`).

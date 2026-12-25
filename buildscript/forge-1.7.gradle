@@ -68,14 +68,21 @@ def getCommitVersion() {
 	def versionPath = publishDir + "/version.txt"
 	if (file(versionPath).isFile()) {
 		ver = file(versionPath).text
-	} else {
-		try {
-			ver = runCommand("git describe --tags --dirty") ?: "UNKNOWN-" + runCommand("git describe --always --dirty") ?: "UNKNOWN"
-		} catch (Exception e) {
-			println "Failed to run git describe: " + e.getMessage()
-			ver = "UNKNOWN"
+		} else {
+			try {
+				ver = runCommand("git describe --tags --dirty")
+				if (!ver) {
+					// Long-format describe still gives a usable version; only
+					// fall back to plain UNKNOWN when git itself is broken
+					// (the old Elvis chain produced the literal "UNKNOWN-null").
+					def commitDesc = runCommand("git describe --always --dirty")
+					ver = commitDesc ? "UNKNOWN-${commitDesc}" : "UNKNOWN"
+				}
+			} catch (Exception e) {
+				println "Failed to run git describe: " + e.getMessage()
+				ver = "UNKNOWN"
+			}
 		}
-	}
 
 	ver = ver.trim()
 	if (!ver) {

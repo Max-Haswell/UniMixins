@@ -148,8 +148,12 @@ public final class MixinModidDecorator {
     }
 
     private static String getJarNameFromResourceUrl(URL url) {
-        if (url.getPath().contains("!/")) {
-            String filePath = url.getPath().split("!/")[0];
+        String path = url.getPath();
+        // The jar/entry separator is the LAST "!/": an earlier "!/" inside a
+        // directory name must not truncate the jar path.
+        int separatorIdx = path.lastIndexOf("!/");
+        if (separatorIdx >= 0) {
+            String filePath = path.substring(0, separatorIdx);
             String[] parts = filePath.split("/");
             if (parts.length != 0) {
                 return parts[parts.length - 1];

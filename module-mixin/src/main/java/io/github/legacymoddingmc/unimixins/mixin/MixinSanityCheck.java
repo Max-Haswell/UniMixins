@@ -42,7 +42,9 @@ public class MixinSanityCheck {
         if(url != null) {
             String urlStr = url.toString();
             if (urlStr.contains("!/")) {
-                int exclamationIdx = urlStr.indexOf("!/");
+                // The jar/entry separator is the LAST "!/": a '!' earlier in
+                // the path (e.g. in a directory name) must not truncate it.
+                int exclamationIdx = urlStr.lastIndexOf("!/");
                 String preExclamationSubstring = urlStr.substring(0, exclamationIdx);
                 int lastSlash = preExclamationSubstring.lastIndexOf('/');
                 if (lastSlash != -1) {

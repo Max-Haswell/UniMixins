@@ -4,6 +4,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 class PropertyCollection {
@@ -68,17 +70,32 @@ class PropertyCollection {
             if (parent != null) {
                 parent.mkdirs();
             }
-            try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
-                for (Map.Entry<String, PropertyToken> e : properties.entrySet()) {
-                    PropertyToken token = e.getValue();
+            // Write to a sibling temp file and move it over the target, so a
+            // crash/kill mid-write cannot leave a truncated properties file
+            // behind (which would silently lose the other modules' keys
+            // stored in the same file on the next start).
+            File tmpFile = parent != null
+                    ? new File(parent, file.getName() + ".tmp")
+                    : new File(file.getName() + ".tmp");
+            try {
+                try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tmpFile), java.nio.charset.StandardCharsets.UTF_8))) {
+                    for (Map.Entry<String, PropertyToken> e : properties.entrySet()) {
+                        PropertyToken token = e.getValue();
 
-                    for (String commentLine : token.getComment()) {
-                        bw.write("# " + commentLine + "\n");
+                        for (String commentLine : token.getComment()) {
+                            bw.write("# " + commentLine + "\n");
+                        }
+                        bw.write(token.getKey() + "=" + token.getValue() + "\n\n");
                     }
-                    bw.write(token.getKey() + "=" + token.getValue() + "\n\n");
                 }
+                Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 LOGGER.error("Failed to write config file {}", file, e);
+                try {
+                    Files.deleteIfExists(tmpFile.toPath());
+                } catch (IOException ignored) {
+                    // Best effort cleanup of the temp file only.
+                }
             }
         }
     }
