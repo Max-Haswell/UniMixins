@@ -100,7 +100,7 @@ jobs:
           # IMPORTANT: commit subjects become the release descriptions,
           # so write them in Russian as natural sentences - exactly as
           # they should read in the table, with no category prefixes
-          # at the start (no "Fix:", no "Релизы:", etc.).
+          # at the start (no "Fix:", no "Релизы:", no "Аудит:", etc.).
           REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
           if [ -n "${PREV_TAG}" ]; then
             RANGE="${PREV_TAG}..HEAD"
@@ -118,7 +118,10 @@ jobs:
               [ -n "${full}" ] || continue
               row=$((row + 1))
               short=$(printf '%s' "${full}" | cut -c1-7)
-              desc=$(printf '%s' "${subject}" | sed 's/|/\\|/g')
+              # Safety net: never let an internal "Аудит:" label leak into
+              # the published description - strip it if a commit subject
+              # nevertheless starts with one.
+              desc=$(printf '%s' "${subject}" | sed -E 's/^Аудит[[:space:]]*(\([^)]*\))?[[:space:]]*(—|:)[[:space:]]*//; s/^Audit[[:space:]]*(\([^)]*\))?[[:space:]]*:[[:space:]]*//' | sed 's/|/\\|/g')
               printf '| %s | %s | [%s](%s/commit/%s) |\n' "${row}" "${desc}" "${short}" "${REPO_URL}" "${full}"
             done < <(git log --format='%H%x09%s' "${RANGE}" | head -100)
             if [ "${row}" -eq 0 ]; then
