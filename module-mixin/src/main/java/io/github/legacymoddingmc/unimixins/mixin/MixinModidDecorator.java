@@ -3,12 +3,15 @@ package io.github.legacymoddingmc.unimixins.mixin;
 // Reference: https://github.com/FabricMC/fabric-loader/blob/2a378f1c563b6ec96ae6620a278ecd23fa09da0f/src/main/java/net/fabricmc/loader/impl/launch/FabricMixinBootstrap.java
 
 import com.google.gson.Gson;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import net.minecraft.launchwrapper.Launch;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.transformer.Config;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URL;
 import java.util.*;
@@ -68,14 +71,11 @@ public final class MixinModidDecorator {
             String fileName = getJarNameFromResourceUrl(url);
             if (fileName != null) {
                 try {
-                    List<ModMetadata> metas = parseMcmodInfo(url);
-                    if (metas != null && !metas.isEmpty()) {
-                        String modid = metas.get(0).modid;
-                        if (modid != null) {
-                            // putIfAbsent: two jars sharing one file name must
-                            // not let the later one clobber the first modid
-                            map.putIfAbsent(fileName, createUniqueModid(modid, map.values()));
-                        }
+                    String modid = readFirstModid(url);
+                    if (modid != null) {
+                        // putIfAbsent: two jars sharing one file name must
+                        // not let the later one clobber the first modid
+                        map.putIfAbsent(fileName, createUniqueModid(modid, map.values()));
                     }
                 } catch (Exception e) {
                     // One broken mcmod.info must not abort the whole map
@@ -118,6 +118,77 @@ public final class MixinModidDecorator {
 
     private static boolean isValidDigit(char c) {
         return (c >= '0' && c <= '9') || c == '_';
+    }
+
+    /**
+     * Reads only the first entry's modid from an mcmod.info, stopping as soon
+     * as it is found instead of inflating and fully parsing the whole file
+     * (this runs once per jar on the classpath during startup, so with many
+     * mods the full parse adds up). Anything unexpected (odd shapes, lenient
+     * JSON the strict streaming reader rejects) falls back to the full parse
+     * in {@link #parseMcmodInfo(URL)}, so the result matches the old behaviour
+     * on every file the old code handled. Returns null when the file has no
+     * first-entry modid. Package-private for tests.
+     */
+    static String readFirstModid(URL url) {
+        try {
+            return readFirstModidStreaming(url);
+        } catch (Exception e) {
+            List<ModMetadata> metas = parseMcmodInfo(url);
+            return metas != null && !metas.isEmpty() ? metas.get(0).modid : null;
+        }
+    }
+
+    private static String readFirstModidStreaming(URL url) throws IOException {
+        try (JsonReader reader = new JsonReader(new InputStreamReader(url.openStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+            if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                reader.beginArray();
+                if (reader.peek() == JsonToken.END_ARRAY) {
+                    return null;
+                }
+                return readModidFromObject(reader);
+            }
+            if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+                reader.beginObject();
+                while (reader.peek() != JsonToken.END_OBJECT) {
+                    String name = reader.nextName();
+                    if ("modList".equals(name)) {
+                        if (reader.peek() != JsonToken.BEGIN_ARRAY) {
+                            throw new IOException("mcmod.info modList is not an array");
+                        }
+                        reader.beginArray();
+                        if (reader.peek() == JsonToken.END_ARRAY) {
+                            return null;
+                        }
+                        return readModidFromObject(reader);
+                    }
+                    reader.skipValue();
+                }
+                return null;
+            }
+            throw new IOException("Unexpected mcmod.info root token: " + reader.peek());
+        }
+    }
+
+    // Scans one mod object for its top-level "modid" key. skipValue consumes
+    // nested structures whole, so a "modid" key inside a nested object can
+    // never be mistaken for the mod's own id.
+    private static String readModidFromObject(JsonReader reader) throws IOException {
+        if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+            throw new IOException("mcmod.info mod entry is not an object");
+        }
+        reader.beginObject();
+        while (reader.peek() != JsonToken.END_OBJECT) {
+            String name = reader.nextName();
+            if ("modid".equals(name)) {
+                if (reader.peek() != JsonToken.STRING) {
+                    throw new IOException("mcmod.info modid is not a string");
+                }
+                return reader.nextString();
+            }
+            reader.skipValue();
+        }
+        return null;
     }
 
     private static List<ModMetadata> parseMcmodInfo(URL url) {

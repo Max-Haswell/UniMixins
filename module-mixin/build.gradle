@@ -8,6 +8,10 @@ tasks.withType(AbstractArchiveTask).configureEach {
 }
 
 dependencies {
+	testImplementation 'junit:junit:4.13.2'
+	// MixinModidDecorator uses Gson (provided by Minecraft at runtime);
+	// tests need it on the test classpath explicitly.
+	testImplementation 'com.google.code.gson:gson:2.2.4'
 	compileOnly("org.spongepowered:mixin:$spongepoweredMixinVersion")
 	compileOnly(project(":module-common")) {
 		transitive = false
