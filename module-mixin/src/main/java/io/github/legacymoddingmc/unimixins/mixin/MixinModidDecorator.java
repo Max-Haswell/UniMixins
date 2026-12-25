@@ -60,6 +60,9 @@ public final class MixinModidDecorator {
 
     private static Map<String, String> createJarNameToModidMap() {
         Map<String, String> map = new HashMap<>();
+        // Membership set for createUniqueModid: passed map.values() would make
+        // every jar scan all previously registered modids (O(n^2) overall).
+        Set<String> uniqueModids = new HashSet<>();
         List<URL> resources;
         try {
             resources = Collections.list(Launch.classLoader.getResources("mcmod.info"));
@@ -73,9 +76,13 @@ public final class MixinModidDecorator {
                 try {
                     String modid = readFirstModid(url);
                     if (modid != null) {
+                        String uniqueModid = createUniqueModid(modid, uniqueModids);
                         // putIfAbsent: two jars sharing one file name must
-                        // not let the later one clobber the first modid
-                        map.putIfAbsent(fileName, createUniqueModid(modid, map.values()));
+                        // not let the later one clobber the first modid; only
+                        // track the unique id when this jar actually won.
+                        if (map.putIfAbsent(fileName, uniqueModid) == null) {
+                            uniqueModids.add(uniqueModid);
+                        }
                     }
                 } catch (Exception e) {
                     // One broken mcmod.info must not abort the whole map
