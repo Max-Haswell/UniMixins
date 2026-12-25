@@ -36,7 +36,8 @@ public class GuiModListVersionTransformer implements IClassTransformer {
 
         boolean patched = false;
         for(MethodNode method : classNode.methods) {
-            for(AbstractInsnNode insn : method.instructions) {
+            for(int i = 0; i < method.instructions.size(); i++) {
+                AbstractInsnNode insn = method.instructions.get(i);
                 if(insn instanceof LdcInsnNode) {
                     LdcInsnNode ldc = (LdcInsnNode)insn;
                     if(OLD_FORMAT.equals(ldc.cst)) {
