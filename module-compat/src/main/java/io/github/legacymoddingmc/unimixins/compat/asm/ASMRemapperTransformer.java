@@ -66,10 +66,16 @@ public class ASMRemapperTransformer implements IClassTransformer {
         if (transformedName == null) {
             return basicClass;
         }
+        // The runtime's own Mixin/ASM classes (org.spongepowered.*) and the
+        // ASM library classes themselves (org.objectweb.asm.*) are compiled
+        // against the real ASM package by construction, so they can never
+        // need remapping - skip scanning their (often large) bytecode. The
+        // same applies to the libraries that ship with the game/launcher.
         if (transformedName.startsWith("io.github.legacymoddingmc.unimixins.compat.asm.")
             || transformedName.startsWith("com.google.")
             || transformedName.startsWith("org.apache.")
             || transformedName.startsWith("org.objectweb.asm.")
+            || transformedName.startsWith("org.spongepowered.")
         ) {
             return basicClass;
         }
