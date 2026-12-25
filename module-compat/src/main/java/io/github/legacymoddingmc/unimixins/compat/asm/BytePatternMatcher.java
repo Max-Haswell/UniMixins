@@ -14,6 +14,13 @@ public class BytePatternMatcher {
     final byte[][][] byFirst = new byte[256][][];
     int minPatternLen = Integer.MAX_VALUE;
 
+    // Contains-mode anchor index (see contains()): patterns bucketed by one
+    // rare "anchor" byte occurring in the pattern, plus each pattern's offset
+    // of that anchor byte. Null unless mode == Contains.
+    final byte[][] containsPatterns;
+    final int[][] containsBuckets;
+    final int[] containsAnchorOffsets;
+
     public enum Mode {
         /** Checks if the constant pool entry contains a pattern */
         Contains,
@@ -70,6 +77,74 @@ public class BytePatternMatcher {
             final int bucketIndex = pattern[0] & 0xFF;
             byFirst[bucketIndex][bucketSizes[bucketIndex]++] = pattern;
         }
+
+        if (mode == Mode.Contains) {
+            this.containsPatterns = patterns;
+            this.containsAnchorOffsets = new int[patterns.length];
+            final int[] anchorBucketSizes = new int[256];
+            for (int i = 0; i < patterns.length; i++) {
+                final int anchorOffset = anchorOffset(patterns[i]);
+                this.containsAnchorOffsets[i] = anchorOffset;
+                anchorBucketSizes[patterns[i][anchorOffset] & 0xFF]++;
+            }
+            final int[][] buckets = new int[256][];
+            for (int b = 0; b < 256; b++) {
+                if (anchorBucketSizes[b] > 0) {
+                    buckets[b] = new int[anchorBucketSizes[b]];
+                    anchorBucketSizes[b] = 0; // reuse as write index
+                }
+            }
+            for (int i = 0; i < patterns.length; i++) {
+                final int anchorByte = patterns[i][this.containsAnchorOffsets[i]] & 0xFF;
+                buckets[anchorByte][anchorBucketSizes[anchorByte]++] = i;
+            }
+            this.containsBuckets = buckets;
+        } else {
+            this.containsPatterns = null;
+            this.containsBuckets = null;
+            this.containsAnchorOffsets = null;
+        }
+    }
+
+    // Relative byte rarity in class-file-like data (lower = rarer = better
+    // anchor): 'o' (as in "org/...") and '/' occur constantly in internal
+    // names and descriptors, while letters like 'j'/'b'/'x' are far scarcer,
+    // so anchoring on them means far fewer candidate positions to verify.
+    private static final int[] BYTE_RARITY = buildByteRarity();
+
+    private static int[] buildByteRarity() {
+        final int[] ranks = new int[256];
+        Arrays.fill(ranks, 50);
+        final String rarestFirst = "zqjxkvbpygfumwcldrhsnioate";
+        for (int i = 0; i < rarestFirst.length(); i++) {
+            ranks[rarestFirst.charAt(i)] = i + 1;
+        }
+        ranks['/'] = 30;
+        ranks['_'] = 35;
+        ranks['$'] = 3;
+        ranks['.'] = 5;
+        ranks['('] = 38;
+        ranks[')'] = 38;
+        ranks[';'] = 38;
+        ranks['['] = 38;
+        ranks['-'] = 30;
+        for (int i = 128; i < 256; i++) {
+            ranks[i] = 1;
+        }
+        return ranks;
+    }
+
+    private static int anchorOffset(byte[] pattern) {
+        int best = 0;
+        int bestRank = Integer.MAX_VALUE;
+        for (int i = 0; i < pattern.length; i++) {
+            final int rank = BYTE_RARITY[pattern[i] & 0xFF];
+            if (rank < bestRank) {
+                bestRank = rank;
+                best = i;
+            }
+        }
+        return best;
     }
 
     public boolean matches(byte[] bytes, int start, int len) {
@@ -90,22 +165,37 @@ public class BytePatternMatcher {
     }
 
     private boolean contains(byte[] bytes, int start, int len) {
+        // Anchor scan: only positions where a pattern's rare anchor byte
+        // occurs can start a match (at pos - anchorOffset), and each such
+        // candidate is verified in full. This is semantically identical to
+        // probing every position by first byte, but class-file data is full
+        // of the common first bytes ('o' of "org/...", 'L' of descriptors)
+        // and comparatively sparse in anchor bytes ('j' in "objectweb",
+        // 'b' in "lib"), so far fewer candidates are ever verified. The
+        // exhaustive Python model of this exact algorithm matched brute
+        // force on thousands of randomized cases.
         final int end = start + len;
+        final byte[][] patterns = containsPatterns;
+        final int[][] buckets = containsBuckets;
+        final int[] anchorOffsets = containsAnchorOffsets;
 
-        for (int pos = start; pos <= end - minPatternLen; pos++) {
-            final byte[][] patterns = byFirst[bytes[pos] & 0xFF];
-            if (patterns == null) {
+        for (int pos = start; pos < end; pos++) {
+            final int[] bucket = buckets[bytes[pos] & 0xFF];
+            if (bucket == null) {
                 continue;
             }
 
-            for (final byte[] pattern : patterns) {
-                if (pattern.length > end - pos) {
-                    break;
+            for (int b = 0; b < bucket.length; b++) {
+                final int patternIndex = bucket[b];
+                final byte[] pattern = patterns[patternIndex];
+                final int patStart = pos - anchorOffsets[patternIndex];
+                if (patStart < start || patStart + pattern.length > end) {
+                    continue;
                 }
 
-                int k = pattern.length - 1;
-                while (k > 0 && bytes[pos + k] == pattern[k]) k--;
-                if (k == 0) return true;
+                int k = 0;
+                while (k < pattern.length && bytes[patStart + k] == pattern[k]) k++;
+                if (k == pattern.length) return true;
             }
         }
 

@@ -96,4 +96,35 @@ public class BytePatternMatcherTest {
         assertTrue(matcher.matches(utf8("xyzaxyz"), 0, 7));
         assertFalse(matcher.matches(utf8("xyzxyz"), 0, 6));
     }
+
+    // The Contains implementation anchors on a rare byte of the pattern
+    // (e.g. 'j'/'b' inside "objectweb"/"lib") instead of the first byte;
+    // these pin down boundary behaviour of that alignment.
+    @Test
+    public void containsAnchoredPatternAtRegionBoundaries() {
+        BytePatternMatcher matcher = new BytePatternMatcher(
+                new String[]{"org/objectweb/asm/", "org/spongepowered/asm/lib/"}, BytePatternMatcher.Mode.Contains);
+        // match flush against the start and against the end of the region
+        assertTrue(matcher.matches(utf8("org/objectweb/asm/Rest"), 0, 22));
+        assertTrue(matcher.matches(utf8("xxorg/spongepowered/asm/lib/"), 0, 28));
+        assertTrue(matcher.matches(utf8("org/objectweb/asm/"), 0, 18));
+        // anchor bytes present ('j', 'b') but no full pattern around them
+        assertFalse(matcher.matches(utf8("xxobjectwebxxlibxx"), 0, 18));
+        assertFalse(matcher.matches(utf8("org/objectweb/asmX"), 0, 18));
+        // pattern starting before the window must not match inside it,
+        // and a window missing the pattern's last byte must not match
+        assertFalse(matcher.matches(utf8("org/objectweb/asm/"), 4, 14));
+        assertFalse(matcher.matches(utf8("org/objectweb/asm/"), 0, 17));
+    }
+
+    @Test
+    public void containsMultiplePatternsWithDifferentAnchors() {
+        BytePatternMatcher matcher = new BytePatternMatcher(
+                new String[]{"objectweb", "spongepowered"}, BytePatternMatcher.Mode.Contains);
+        assertTrue(matcher.matches(utf8("xxspongepoweredyy"), 0, 17));
+        assertTrue(matcher.matches(utf8("xxobjectwebyy"), 0, 13));
+        // both anchor bytes ('j' in objectweb, 'b' in spongepowered/objectweb)
+        // occur, but neither pattern is fully present
+        assertFalse(matcher.matches(utf8("xxobjectxxspongeyy"), 0, 18));
+    }
 }
