@@ -11,8 +11,8 @@
 # * workflow_dispatch allows cutting a release on demand from the UI.
 #
 # The build migrated to RetroFuturaGradle (see buildscript/forge-1.7.gradle):
-# Gradle itself runs on JDK 25 (pinned in gradle/gradle-daemon-jvm.properties;
-# JDK 27 is not yet supported by Gradle's embedded Groovy), while compilation
+# Gradle itself runs on JDK 27 (pinned in gradle/gradle-daemon-jvm.properties;
+# Java 27 daemon support requires Gradle 9.8+), while compilation
 # uses an auto-provisioned Java 8 toolchain - Minecraft 1.7.10 mods must be
 # Java 8 bytecode. Both JDKs are installed below.
 
@@ -140,13 +140,13 @@ jobs:
           echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
           echo "RELEASE_VERSION=${RELEASE_VERSION}" >> "$GITHUB_ENV"
           echo "Release ${RELEASE_TAG} (version ${RELEASE_VERSION}), previous tag: ${PREV_TAG:-none}"
-      - name: Set up JDKs (8 = compilation toolchain, 25 = Gradle daemon JVM)
+      - name: Set up JDKs (8 = compilation toolchain, 27 = Gradle daemon JVM)
         uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
           java-version: |
             8
-            25
+            27
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
         with:
