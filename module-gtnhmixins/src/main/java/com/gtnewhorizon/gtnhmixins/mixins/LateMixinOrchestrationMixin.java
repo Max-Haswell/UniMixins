@@ -127,9 +127,28 @@ public class LateMixinOrchestrationMixin {
             Class<?> LiteLoaderTweaker = Class.forName("com.mumfrey.liteloader.launch.LiteLoaderTweaker");
             Method hasValidMetaData = Class.forName("com.mumfrey.liteloader.interfaces.LoadableMod").getMethod("hasValidMetaData");
             Object instance = FieldUtils.readDeclaredStaticField(LiteLoaderTweaker, "instance", true);
+            // LiteLoader present but not fully initialized yet: each link of
+            // the reflective chain can still be null - bail out quietly
+            // instead of failing with an NPE logged as an ERROR.
+            if (instance == null) {
+                GTNHMixins.LOGGER.debug("LiteLoader present but its tweaker instance is not initialized yet, skipping its mods");
+                return mods;
+            }
             Object bootstrap = FieldUtils.readDeclaredField(instance, "bootstrap", true);
+            if (bootstrap == null) {
+                GTNHMixins.LOGGER.debug("LiteLoader present but its bootstrap is not initialized yet, skipping its mods");
+                return mods;
+            }
             Object enumerator = FieldUtils.readDeclaredField(bootstrap, "enumerator", true);
+            if (enumerator == null) {
+                GTNHMixins.LOGGER.debug("LiteLoader present but its enumerator is not initialized yet, skipping its mods");
+                return mods;
+            }
             Map<String, ?> enabledContainers = (Map<String, ?>) FieldUtils.readDeclaredField(enumerator, "enabledContainers", true);
+            if (enabledContainers == null) {
+                GTNHMixins.LOGGER.debug("LiteLoader present but its enabled containers are not initialized yet, skipping its mods");
+                return mods;
+            }
             GTNHMixins.log("LiteLoader present, adding its mods to the list");
             for (Entry<String, ?> e : enabledContainers.entrySet()) {
                 if ((boolean) hasValidMetaData.invoke(e.getValue())) {
