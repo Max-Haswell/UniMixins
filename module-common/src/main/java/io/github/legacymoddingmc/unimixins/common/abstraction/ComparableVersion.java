@@ -1,10 +1,18 @@
 package io.github.legacymoddingmc.unimixins.common.abstraction;
 
 public class ComparableVersion {
+
+    // Presence of the 1.7.10-era class decides old-vs-new for the whole
+    // process; probing it once here instead of on every construction keeps
+    // repeated version comparisons (target-mod probes for every mod) from
+    // re-scanning the classpath through getResource() each time.
+    private static final boolean HAS_OLD_VERSION =
+            ComparableVersion.class.getResource("/cpw/mods/fml/common/versioning/ComparableVersion.class") != null;
+
     private final IComparableVersionImpl impl;
 
     public ComparableVersion(String version) {
-        if(ComparableVersion.class.getResource("/cpw/mods/fml/common/versioning/ComparableVersion.class") != null) {
+        if(HAS_OLD_VERSION) {
             impl = new ComparableVersionOld(version);
         } else {
             impl = new ComparableVersionNew(version);
