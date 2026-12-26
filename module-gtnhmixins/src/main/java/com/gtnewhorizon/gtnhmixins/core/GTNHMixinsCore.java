@@ -101,7 +101,11 @@ public class GTNHMixinsCore implements IFMLLoadingPlugin {
         for (Object coremod : coremodList) {
             try {
                 Object theMod = Reflection.coreModInstanceField.get(coremod);
-                loadedCoremods.add(coremodName(theMod));
+                // A wrapper whose instance was not created yet yields null
+                // here; skip it quietly instead of NPE-ing in coremodName.
+                if (theMod != null) {
+                    loadedCoremods.add(coremodName(theMod));
+                }
             } catch (Exception e) {
                 LOGGER.debug("Failed to identify coremod {}", coremod, e);
             }
