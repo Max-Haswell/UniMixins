@@ -69,7 +69,9 @@ public class SanityCheckHelper {
 
         for(URL url : Launch.classLoader.getSources()) {
             String path = url.getPath().toLowerCase(Locale.ROOT);
-            if(path.endsWith(".jar")) {
+            // Incompatible loaders can also ship as LiteLoader .litemod
+            // files; check those too, not just plain .jar files.
+            if(path.endsWith(".jar") || path.endsWith(".litemod")) {
                 String[] components = path.split("/");
                 String name = components[components.length - 1].toLowerCase(Locale.ROOT);
                 if (JarPrefixMatcher.jarNameMatchesAnyPrefix(name, concerningPrefixes)) {
