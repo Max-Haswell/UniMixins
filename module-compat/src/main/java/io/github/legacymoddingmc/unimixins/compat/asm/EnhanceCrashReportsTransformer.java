@@ -8,6 +8,9 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.objectweb.asm.Opcodes.*;
 import static io.github.legacymoddingmc.unimixins.compat.CompatCore.LOGGER;
 
@@ -20,7 +23,7 @@ public class EnhanceCrashReportsTransformer implements IClassTransformer {
     public byte[] transform(String name, String transformedName, byte[] basicClass) {
         if(basicClass == null) return null;
 
-        if("cpw.mods.fml.common.FMLCommonHandler".equals(name)) {
+        if("cpw.mods.fml.common.FMLCommonHandler".equals(name) || "cpw.mods.fml.common.FMLCommonHandler".equals(transformedName)) {
             try {
                 return transformFMLCommonHandler(basicClass);
             } catch (Exception e) {
@@ -52,19 +55,17 @@ public class EnhanceCrashReportsTransformer implements IClassTransformer {
         classReader.accept(classNode, 0);
         for(MethodNode m : classNode.methods) {
             if (m.name.equals("enhanceCrashReport")) {
-                AbstractInsnNode injectionTarget = null;
-                for(int i = 0; i < m.instructions.size(); i++) {
-                    AbstractInsnNode ain = m.instructions.get(i);
-                    if(ain instanceof InsnNode) {
-                        InsnNode in = (InsnNode)ain;
-                        if(in.getOpcode() == RETURN) {
-                            injectionTarget = in;
-                            break;
-                        }
+                // Collect every RETURN first: patching only the first one
+                // would leave crash reports built on early-return paths
+                // without the enhancement hook.
+                List<InsnNode> injectionTargets = new ArrayList<>();
+                for(AbstractInsnNode ain = m.instructions.getFirst(); ain != null; ain = ain.getNext()) {
+                    if(ain.getOpcode() == RETURN) {
+                        injectionTargets.add((InsnNode)ain);
                     }
                 }
 
-                if(injectionTarget != null) {
+                for(InsnNode injectionTarget : injectionTargets) {
                     InsnList inject = new InsnList();
                     //ALOAD crashReport
                     inject.add(new VarInsnNode(ALOAD, 1));
