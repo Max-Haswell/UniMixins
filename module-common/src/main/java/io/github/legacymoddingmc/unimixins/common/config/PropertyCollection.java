@@ -32,9 +32,13 @@ class PropertyCollection {
                     String line = br.readLine();
                     lineNumber++;
                     if (line == null) break;
-                    if (line.isEmpty()) continue;
 
+                    // Trim first, then skip blank lines: a line containing
+                    // only spaces used to fall through to the property
+                    // parse below and log a spurious "invalid property"
+                    // warning for every such line.
                     line = line.trim();
+                    if (line.isEmpty()) continue;
 
                     if (line.startsWith("#")) {
                         comment.add(line.substring(1).trim());

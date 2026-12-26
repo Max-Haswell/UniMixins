@@ -56,6 +56,23 @@ public class PropertyCollectionTest {
     }
 
     @Test
+    public void whitespaceOnlyLinesAndSpacedSeparatorsAreTolerated() throws Exception {
+        File dir = Files.createTempDirectory("unimixins-config-test").toFile();
+        File file = new File(dir, "test.properties");
+        // Lines consisting only of spaces/tabs must be skipped silently
+        // (not parsed as invalid properties), and a hand-edited
+        // "key = value" line must address the same key as "key=value".
+        Files.write(file.toPath(),
+                Arrays.asList("# hello", "   ", "key = value", "\t", "  other=2  "),
+                StandardCharsets.UTF_8);
+
+        PropertyCollection coll = PropertyCollection.fromFile(file);
+        assertEquals("value", coll.get("key").getValue());
+        assertEquals(Arrays.asList("hello"), coll.get("key").getComment());
+        assertEquals("2", coll.get("other").getValue());
+    }
+
+    @Test
     public void puttingUnchangedTokenDoesNotMarkItDirty() {
         File missing = new File(System.getProperty("java.io.tmpdir"),
                 "unimixins-test-definitely-missing-" + System.nanoTime() + ".properties");

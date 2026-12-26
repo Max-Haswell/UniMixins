@@ -20,8 +20,11 @@ public class PropertyToken {
         if (pair.length != 2) {
             throw new IllegalArgumentException("Invalid property string (expected key=value): " + propertyString);
         } else {
-            key = pair[0];
-            value = pair[1];
+            // Trim around the separator: a hand-edited "key = value" line
+            // must address the same key as the written "key=value", or the
+            // loader silently falls back to the default for that key.
+            key = pair[0].trim();
+            value = pair[1].trim();
         }
     }
 
