@@ -106,6 +106,20 @@ public abstract class AbstractBuilder {
         if (excludedMods != null) set.addAll(excludedMods);
     }
 
+    // A throwing (or null-returning) applyIf supplier must not abort the
+    // whole enumeration loading: one misbehaving builder would otherwise
+    // discard every other mixin/transformer of the same mod, because the
+    // caller only sees the exception and drops the partial result. Treat
+    // it as "disabled" and warn, so the remaining builders still load.
+    protected boolean applyIfOrFalse(String ownerName) {
+        try {
+            return applyIf.get();
+        } catch (RuntimeException e) {
+            GTNHMixins.LOGGER.warn("setApplyIf supplier for {} threw an exception; treating its mixins/transformers as disabled", ownerName, e);
+            return false;
+        }
+    }
+
     protected boolean shouldLoad(Set<ITargetMod> loadedTargets) {
         return allRequiredModsPresent(loadedTargets) && noExcludedModsPresent(loadedTargets);
     }
