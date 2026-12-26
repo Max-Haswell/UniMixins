@@ -16,6 +16,10 @@ class PropertyCollection {
     // We use a TreeMap so keys are automatically sorted
     private Map<String, PropertyToken> properties = new TreeMap<>();
 
+    // Comment lines after the last property: they belong to no token, but
+    // must survive a read-modify-write round trip instead of being lost.
+    private final List<String> trailingComments = new ArrayList<>();
+
     public static PropertyCollection fromFile(File file) {
         PropertyCollection coll = new PropertyCollection();
         coll.readPropertyTokens(file);
@@ -42,7 +46,9 @@ class PropertyCollection {
                     if (line.isEmpty()) continue;
 
                     if (line.startsWith("#")) {
-                        comment.add(line.substring(1).trim());
+                        String text = line.substring(1).trim();
+                        comment.add(text);
+                        trailingComments.add(text);
                     } else {
                         prop = line;
 
@@ -55,6 +61,7 @@ class PropertyCollection {
                         }
 
                         comment.clear();
+                        trailingComments.clear();
                     }
                 }
             } catch (IOException e) {
@@ -91,6 +98,9 @@ class PropertyCollection {
                             bw.write("# " + commentLine + "\n");
                         }
                         bw.write(token.getKey() + "=" + token.getValue() + "\n\n");
+                    }
+                    for (String commentLine : trailingComments) {
+                        bw.write("# " + commentLine + "\n");
                     }
                 }
                 try {
