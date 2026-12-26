@@ -124,12 +124,15 @@ public class TargetModBuilder implements ITargetMod {
     private boolean foundTargetClass;
 
     protected boolean isTargetPresent(Set<String> loadedCoreMods, Set<String> loadedMods) {
+        // Null sets (a loader returning null instead of an empty set) are
+        // treated as "nothing loaded" instead of failing with an NPE that
+        // discards this mod's whole mixin list.
         // 1. check coremod class (early mixins only)
-        if (!loadedCoreMods.isEmpty() && this.coreModClass != null && loadedCoreMods.contains(this.coreModClass)) {
+        if (loadedCoreMods != null && !loadedCoreMods.isEmpty() && this.coreModClass != null && loadedCoreMods.contains(this.coreModClass)) {
             return true;
         }
         // 2. check modID (late mixins only)
-        if (!loadedMods.isEmpty() && this.modId != null && loadedMods.contains(this.modId)) {
+        if (loadedMods != null && !loadedMods.isEmpty() && this.modId != null && loadedMods.contains(this.modId)) {
             return true;
         }
         // 3. check class
