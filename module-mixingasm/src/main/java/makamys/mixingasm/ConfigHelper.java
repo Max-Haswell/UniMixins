@@ -73,8 +73,12 @@ public class ConfigHelper {
     
     public boolean createDefaultConfigFileIfMissing(File configFile, boolean overwrite) {
         File minecraftHome = Launch.minecraftHome != null ? Launch.minecraftHome : new File(".");
-        Path configFolderPath = Paths.get(new File(minecraftHome, "config").getPath());
-        Path configFilePath = Paths.get(configFile.getPath());
+        // Normalize both sides to absolute paths first: with a relative
+        // minecraftHome (the "." fallback) against an absolute config file
+        // (or vice versa) the containment check below would fail even
+        // though both paths denote the same location.
+        Path configFolderPath = Paths.get(new File(minecraftHome, "config").getPath()).toAbsolutePath();
+        Path configFilePath = Paths.get(configFile.getPath()).toAbsolutePath();
 
         // Check containment before relativize(): relativize() throws
         // IllegalArgumentException for paths on different roots (e.g.
