@@ -1,6 +1,7 @@
 package io.github.legacymoddingmc.unimixins.common.classpath;
 
 import com.google.common.io.Files;
+import io.github.legacymoddingmc.unimixins.common.sanitycheck.JarPrefixMatcher;
 import net.minecraft.launchwrapper.Launch;
 import net.minecraft.launchwrapper.LaunchClassLoader;
 import org.apache.logging.log4j.LogManager;
@@ -76,7 +77,7 @@ public final class MinecraftURLClassPath {
                     final String filename = p.toString();
                     final String extension = Files.getFileExtension(filename);
 
-                    return jarNameMatches(filename, jarname) && ("jar".equals(extension) || "litemod".equals(extension));
+                    return jarNameMatches(filename, jarname) && ("jar".equalsIgnoreCase(extension) || "litemod".equalsIgnoreCase(extension));
                 })
                 .sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(Locale.ROOT)))
                 .collect(Collectors.toList());
@@ -100,10 +101,12 @@ public final class MinecraftURLClassPath {
     @SuppressWarnings("All")
     public static boolean findJarInClassPath(final String jarname) {
         for (URL url : Launch.classLoader.getURLs()) {
-            final String filename = url.getFile();
+            // URL file names are percent-encoded ("My%20Mod.jar"): decode so
+            // the boundary-aware name match sees the real jar name.
+            final String filename = JarPrefixMatcher.decodePercentEscapes(url.getFile());
             final String extension = Files.getFileExtension(filename);
 
-            if (jarNameMatches(filename, jarname) && ("jar".equals(extension) || "litemod".equals(extension))) {
+            if (jarNameMatches(filename, jarname) && ("jar".equalsIgnoreCase(extension) || "litemod".equalsIgnoreCase(extension))) {
                 return true;
             }
         }

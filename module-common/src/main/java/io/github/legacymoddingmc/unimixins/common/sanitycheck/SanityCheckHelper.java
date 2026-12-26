@@ -68,7 +68,7 @@ public class SanityCheckHelper {
         List<String> matches = new ArrayList<>();
 
         for(URL url : Launch.classLoader.getSources()) {
-            String path = url.getPath();
+            String path = url.getPath().toLowerCase(Locale.ROOT);
             if(path.endsWith(".jar")) {
                 String[] components = path.split("/");
                 String name = components[components.length - 1].toLowerCase(Locale.ROOT);

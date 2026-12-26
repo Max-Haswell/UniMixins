@@ -6,7 +6,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class JarPrefixMatcherTest {
@@ -42,6 +44,26 @@ public class JarPrefixMatcherTest {
         assertFalse(JarPrefixMatcher.jarNameMatchesAnyPrefix("gregtech-6.jar", PREFIXES));
         assertFalse(JarPrefixMatcher.jarNameMatchesAnyPrefix("spongemixins.jar", PREFIXES));
         assertFalse(JarPrefixMatcher.jarNameMatchesAnyPrefix("12345", PREFIXES));
+    }
+
+    @Test
+    public void matchesPercentEncodedNames() {
+        // URL paths percent-encode '[' as %5B and spaces as %20: without
+        // decoding, the leading strip stops at the 'B' of "%5B".
+        assertTrue(JarPrefixMatcher.jarNameMatchesAnyPrefix("%5Bspongemixins-1.0.jar", PREFIXES));
+        assertTrue(JarPrefixMatcher.jarNameMatchesAnyPrefix("/mods/%5B%5Dgasstation-0.1.jar", PREFIXES));
+    }
+
+    @Test
+    public void percentDecodingKeepsPlusAndBarePercent() {
+        // '+' is a literal in URL paths (not form encoding), and a '%'
+        // without two following hex digits is kept verbatim.
+        assertEquals("a+b.jar", JarPrefixMatcher.decodePercentEscapes("a+b.jar"));
+        assertEquals("100%.jar", JarPrefixMatcher.decodePercentEscapes("100%.jar"));
+        assertEquals("%zz", JarPrefixMatcher.decodePercentEscapes("%zz"));
+        assertEquals("My Mod.jar", JarPrefixMatcher.decodePercentEscapes("My%20Mod.jar"));
+        assertEquals("[x].jar", JarPrefixMatcher.decodePercentEscapes("%5Bx%5D.jar"));
+        assertNull(JarPrefixMatcher.decodePercentEscapes(null));
     }
 
     @Test

@@ -1,5 +1,7 @@
 package io.github.legacymoddingmc.unimixins.common.sanitycheck;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Locale;
 
@@ -33,6 +35,10 @@ public final class JarPrefixMatcher {
         if (sep >= 0) {
             name = name.substring(sep + 1);
         }
+        // URL-derived names arrive percent-encoded ("%5Bspongemixins-..."):
+        // without decoding, the leading-non-letter stripping below would
+        // stop at the 'B' of "%5B" and the prefix would never match.
+        name = decodePercentEscapes(name);
         name = name.toLowerCase(Locale.ROOT);
 
         int firstLetterIndex = -1;
@@ -54,5 +60,34 @@ public final class JarPrefixMatcher {
             }
         }
         return false;
+    }
+
+    /**
+     * Decodes {@code %XX} percent-escapes (as produced by {@link java.net.URL}
+     * paths) as UTF-8. A {@code '+'} is left alone - this is a URL path, not
+     * form encoding - and a {@code '%'} not followed by two hex digits is
+     * kept verbatim. Strings without {@code '%'} are returned unchanged.
+     */
+    public static String decodePercentEscapes(String s) {
+        if (s == null || s.indexOf('%') < 0) {
+            return s;
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(s.length());
+        for (int i = 0; i < s.length();) {
+            int cp = s.codePointAt(i);
+            if (cp == '%' && i + 2 < s.length()) {
+                int hi = Character.digit(s.charAt(i + 1), 16);
+                int lo = Character.digit(s.charAt(i + 2), 16);
+                if (hi >= 0 && lo >= 0) {
+                    bytes.write((hi << 4) | lo);
+                    i += 3;
+                    continue;
+                }
+            }
+            byte[] encoded = new String(Character.toChars(cp)).getBytes(StandardCharsets.UTF_8);
+            bytes.write(encoded, 0, encoded.length);
+            i += Character.charCount(cp);
+        }
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
     }
 }
