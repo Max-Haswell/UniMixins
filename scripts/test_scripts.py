@@ -122,6 +122,11 @@ class PropertyParsingTest(unittest.TestCase):
         self.assertEqual("value=with=equals", check_upstream.property(text, "key"))
         self.assertEqual("spaced", check_upstream.property(text, "other"))
 
+    def test_missing_property_raises_clear_error(self):
+        with self.assertRaises(ValueError) as cm:
+            check_upstream.property("a=1\n", "missingKey")
+        self.assertIn("missingKey", str(cm.exception))
+
     def test_strip_build_identifiers(self):
         self.assertEqual("0.15.6",
                          check_upstream.stripBuildIdentifiers("0.15.6+mixin.0.8.7"))

@@ -58,6 +58,9 @@ def property(text, propName):
         if "=" in line:
             key, value = line.split("=", 1)
             props[key.strip()] = value.strip()
+    if propName not in props:
+        raise ValueError(
+            f"property '{propName}' not found (available: {sorted(props)})")
     return props[propName]
 
 
