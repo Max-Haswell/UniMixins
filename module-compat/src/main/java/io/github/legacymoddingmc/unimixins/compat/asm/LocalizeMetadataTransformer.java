@@ -192,8 +192,15 @@ public class LocalizeMetadataTransformer implements IClassTransformer {
             return isRussianTag(Locale.getDefault().getLanguage());
         }
 
-        private static boolean isRussianTag(String tag) {
-            return tag != null && tag.toLowerCase(Locale.ROOT).startsWith("ru");
+        // Package-private for tests. Exact "ru" or a "ru_"/"ru-" prefix:
+        // a blanket startsWith("ru") would also fire for unrelated language
+        // codes such as "run" (Rundi).
+        static boolean isRussianTag(String tag) {
+            if (tag == null) {
+                return false;
+            }
+            String lower = tag.toLowerCase(Locale.ROOT);
+            return lower.equals("ru") || lower.startsWith("ru_") || lower.startsWith("ru-");
         }
 
         private static String russianDescriptionFor(Object metadata) throws Exception {
