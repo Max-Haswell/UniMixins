@@ -28,7 +28,7 @@ public class GuiModListVersionTransformer implements IClassTransformer {
     @Override
     public byte[] transform(String name, String transformedName, byte[] basicClass) {
         if(basicClass == null) return null;
-        if(!"cpw.mods.fml.client.GuiModList".equals(name)) return basicClass;
+        if(!"cpw.mods.fml.client.GuiModList".equals(name) && !"cpw.mods.fml.client.GuiModList".equals(transformedName)) return basicClass;
 
         try {
             return doTransform(basicClass);
