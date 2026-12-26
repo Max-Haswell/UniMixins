@@ -731,18 +731,26 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
         @Override
         public String getClassRestrictions(String className) {
             String restrictions = this.delegate.getClassRestrictions(className);
+            if (restrictions == null) {
+                // No restrictions reported - normalize to empty so callers
+                // checking isEmpty() never see a null here.
+                return "";
+            }
             if (!restrictions.contains("PACKAGE_TRANSFORMER_EXCLUSION")) {
                 return restrictions;
             }
             StringBuilder filtered = new StringBuilder(restrictions.length());
             for (String restriction : restrictions.split(",")) {
-                if ("PACKAGE_TRANSFORMER_EXCLUSION".equals(restriction)) {
+                // Tolerate whitespace around tokens and empty fragments
+                // (e.g. a trailing comma from the delegate's builder).
+                String token = restriction.trim();
+                if (token.isEmpty() || "PACKAGE_TRANSFORMER_EXCLUSION".equals(token)) {
                     continue;
                 }
                 if (filtered.length() > 0) {
                     filtered.append(',');
                 }
-                filtered.append(restriction);
+                filtered.append(token);
             }
             return filtered.toString();
         }
