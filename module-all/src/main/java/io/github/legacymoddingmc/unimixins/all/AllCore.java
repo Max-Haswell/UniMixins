@@ -171,7 +171,13 @@ public class AllCore implements IFMLLoadingPlugin {
         @Override
         public byte[] transform(String name, String transformedName, byte[] basicClass) {
             for(IClassTransformer delegate : delegates) {
-                basicClass = delegate.transform(name, transformedName, basicClass);
+                byte[] transformed = delegate.transform(name, transformedName, basicClass);
+                // A delegate returning null must not poison the chain:
+                // keep the previous bytes instead of feeding null into
+                // the next transformer.
+                if(transformed != null) {
+                    basicClass = transformed;
+                }
             }
             return basicClass;
         }
