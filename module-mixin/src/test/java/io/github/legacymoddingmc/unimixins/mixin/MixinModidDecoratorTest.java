@@ -6,6 +6,9 @@ import java.io.File;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
@@ -50,6 +53,24 @@ public class MixinModidDecoratorTest {
         assertNull(MixinModidDecorator.readFirstModid(urlOf("{}")));
         assertNull(MixinModidDecorator.readFirstModid(urlOf("{\"modList\":[]}")));
         assertNull(MixinModidDecorator.readFirstModid(urlOf("[{\"name\":\"no-id\"}]")));
+    }
+
+    @Test
+    public void uniqueModidSanitizesAndSuffixes() {
+        Set<String> used = new HashSet<String>();
+        // '-' is not a valid identifier char here and becomes '_'
+        assertEquals("foo_bar", MixinModidDecorator.createUniqueModid("foo-bar", used));
+        // leading digit is invalid too and becomes '_'
+        assertEquals("_abc", MixinModidDecorator.createUniqueModid("1abc", used));
+        // digits and underscores past the first character stay
+        assertEquals("a_1", MixinModidDecorator.createUniqueModid("a_1", used));
+
+        used.add("foo_bar");
+        assertEquals("foo_bar_2", MixinModidDecorator.createUniqueModid("foo-bar", used));
+        used.add("foo_bar_2");
+        assertEquals("foo_bar_3", MixinModidDecorator.createUniqueModid("foo-bar", used));
+        assertEquals("plain", MixinModidDecorator.createUniqueModid("plain",
+                Collections.<String>emptySet()));
     }
 
     @Test

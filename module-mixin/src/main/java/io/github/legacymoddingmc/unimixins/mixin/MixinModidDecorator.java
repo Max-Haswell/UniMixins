@@ -76,7 +76,10 @@ public final class MixinModidDecorator {
             if (fileName != null) {
                 try {
                     String modid = readFirstModid(url);
-                    if (modid != null) {
+                    // Skip empty modids too: a broken mcmod.info with
+                    // "modid":"" must not claim the empty unique id (and
+                    // then force every later real collision suffix astray).
+                    if (modid != null && !modid.isEmpty()) {
                         String uniqueModid = createUniqueModid(modid, uniqueModids);
                         // putIfAbsent: two jars sharing one file name must
                         // not let the later one clobber the first modid; only
@@ -100,7 +103,8 @@ public final class MixinModidDecorator {
      * Creates a modid that is unique and is a valid Java identifier. Required because Fabric's Mixin may put the modid
      * in method names.
      */
-    private static String createUniqueModid(String modid, Collection<String> registeredModids) {
+    // Package-private for tests.
+    static String createUniqueModid(String modid, Collection<String> registeredModids) {
         String sanitizedModid = "";
 
         // Replace invalid characters with a underscore
