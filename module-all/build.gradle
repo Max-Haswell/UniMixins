@@ -89,7 +89,10 @@ task createMergedMcmodInfo() {
 				  modid: "unimixins",
 				  name: "UniMixins",
 				  description: "UniMixins composite jar consisting of the following modules:\n" + desc + "\nOriginal authors: makamys",
-				  version: "v${baseVersion}",
+				  // No 'v' prefix: Forge compares mod versions with
+				  // ComparableVersion, and "v38" fails ranges such as
+				  // unimixins@[0.3.2,) that plain "38" satisfies.
+				  version: "${baseVersion}",
 				  mcversion: "1.7.10",
 				  url: project_url,
 				  logoFile: "textures/logo.png",
