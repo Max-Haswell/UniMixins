@@ -12,6 +12,9 @@ tasks.withType(AbstractArchiveTask).configureEach {
 // Java 8 consumer cannot resolve this project's Java 27 variants - while
 // Java 27 consumers happily consume a Java 8 library like this one. Remove
 // this block together with module-compat's when RFG reads major 71.
+// NOTE: the RFB plugin classes in common.classpath.dedup must stay Java 8
+// bytecode even after this pin is lifted (RFB loads plugins on any JVM it
+// boots the game with and a class-version error there is fatal).
 java {
 	toolchain {
 		languageVersion.set(JavaLanguageVersion.of(8))
@@ -21,6 +24,10 @@ java {
 
 dependencies {
 	testImplementation 'junit:junit:4.13.2'
+	// RFB plugin API for UniMixinsRfbPlugin. Compile-only: RFB provides the
+	// classes itself at runtime, and on launchers without RFB the plugin
+	// properties (only shipped in the combined jar) are never discovered.
+	compileOnly 'com.gtnewhorizons.retrofuturabootstrap:RetroFuturaBootstrap:1.1.2'
 }
 
 // Obfuscation is unnecessary since this module does not reference Minecraft

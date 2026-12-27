@@ -23,12 +23,17 @@ import java.util.Set;
  * {@code org.spongepowered.asm.launch.MixinTweaker}, so without cleanup the
  * log fills with one warning per such jar.
  * <p>
- * Called from the tweakers' install phase ({@code MixinTweaker.acceptOptions},
- * which in the standard FMLTweaker-first argument order runs right after
- * FMLTweaker appended all manifest names but before the next construction
- * round reaches them) and again from {@code AllCore.injectData} as a
- * backstop. Never throws: the warnings are cosmetic and this runs on the
- * startup hot path.
+ * Called from the tweakers' install phase and again from
+ * {@code AllCore.injectData} as a backstop. The install-phase hooks are
+ * {@code MixinTweaker.acceptOptions} (which in the standard
+ * FMLTweaker-first argument order runs right after FMLTweaker appended all
+ * manifest names but before the next construction round reaches them) and,
+ * on RetroFuturaBootstrap, the dedicated {@code DedupTweaker} queued by
+ * {@code UniMixinsRfbPlugin} after all launcher arguments - the latter also
+ * covers launchers that pass no {@code --tweakClass} for Mixin at all, where
+ * MixinTweaker is only constructed in a later round, after the warnings
+ * would already have fired. Never throws: the warnings are cosmetic and
+ * this runs on the startup hot path.
  */
 public final class TweakClassDeduplicator {
 

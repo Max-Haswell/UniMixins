@@ -116,6 +116,34 @@ task createEmbeddedCorePluginsFile() {
 	moduleNames.each { dependsOn project(":${it}").tasks.named("build") }
 }
 
+// RFB plugin declaration for the TweakClasses dedup hook (see
+// UniMixinsRfbPlugin in module-common). The className is the RELOCATED name:
+// in the combined jar the common classes live under all.repackage.common
+// (see the relocate directive on the shadowJar tasks below) - keep the two
+// in sync. Generated (not a static resource) so the plugin version tracks
+// the build version; only shipped inside the combined jar, where the
+// relocated name is the correct one.
+task createRfbPluginProperties() {
+	def path = "build/tmp/rfb-plugin/unimixins.properties"
+	outputs.file(path)
+	outputs.upToDateWhen { false }
+	doLast {
+		def out = file(path)
+		out.parentFile.mkdirs()
+		out.text = """name=UniMixins
+version=${project.version.toString().replaceFirst(/^v/, '')}
+additionalVersions=
+className=io.github.legacymoddingmc.unimixins.all.repackage.common.classpath.dedup.UniMixinsRfbPlugin
+transformerExclusions=
+versionConstraints=
+loadBefore=
+loadAfter=
+loadRequires=
+"""
+		return out
+	}
+}
+
 task createMergedAnnotationProcessorConfig() {
 	def path = "build/tmp/javax.annotation.processing.Processor"
 	outputs.file(path)
@@ -146,6 +174,7 @@ tasks.withType(ShadowJar).configureEach { t ->
 		dependsOn tasks.createMergedMcmodInfo
 		dependsOn tasks.createEmbeddedCorePluginsFile
 		dependsOn tasks.createMergedAnnotationProcessorConfig
+		dependsOn tasks.createRfbPluginProperties
 
 		from sourceSets.main.output
 		configurations = [project.configurations.shadow]
@@ -185,6 +214,9 @@ tasks.withType(ShadowJar).configureEach { t ->
 		}
 		from(tasks.createMergedAnnotationProcessorConfig.outputs.files.getSingleFile()) {
 			into 'META-INF/services'
+		}
+		from(tasks.createRfbPluginProperties.outputs.files.getSingleFile()) {
+			into 'META-INF/rfb-plugin'
 		}
 
 		manifest {
