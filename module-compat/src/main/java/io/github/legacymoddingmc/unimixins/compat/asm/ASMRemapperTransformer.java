@@ -244,10 +244,11 @@ public class ASMRemapperTransformer implements IClassTransformer {
                     // Fail fast instead of silently generating remapped names with a bogus "UNKNOWN" prefix
                     throw new IllegalStateException("IMixinConfigPlugin.preApply not found; cannot determine the package prefix of Mixin's shaded ASM");
                 }
-                int classNodeDescStart = nthIndexOf(desc, 'L', 2);
-                int classNodeDescEnd = nthIndexOf(desc, 'L', 3);
-                String classNodeName = desc.substring(classNodeDescStart + 1, classNodeDescEnd - 1);
-                realASMPackagePrefix = classNodeName.substring(0, classNodeName.indexOf("tree/ClassNode"));
+                String prefix = asmPackagePrefixOfDescriptor(desc);
+                if (prefix == null) {
+                    throw new IllegalStateException("IMixinConfigPlugin.preApply descriptor has no ClassNode parameter: " + desc);
+                }
+                realASMPackagePrefix = prefix;
             } catch (IllegalStateException e) {
                 throw e;
             } catch (Exception e) {
@@ -435,17 +436,45 @@ public class ASMRemapperTransformer implements IClassTransformer {
         return new ParsedClassFile(entries, cpEnd, interfaces);
     }
 
-    private static int nthIndexOf(String s, char c, int n) {
-        int from = 0;
-        int found = -1;
-        for (int i = 0; i < n; i++) {
-            found = s.indexOf(c, from);
-            if (found < 0) {
-                return -1;
-            }
-            from = found + 1;
+    /**
+     * Extracts the shaded ASM package prefix from a {@code preApply}
+     * descriptor: the internal name of its ClassNode parameter is
+     * {@code "<prefix>tree/ClassNode"}, and the prefix in front of it is the
+     * ASM package this runtime actually uses. The parameter tokens are
+     * walked and matched by name instead of counting {@code 'L'} tokens
+     * positionally, so a signature with extra parameters before ClassNode
+     * (or array parameters) cannot shift the extraction onto the wrong type
+     * and fail transformer registration. Package-private for tests.
+     */
+    static String asmPackagePrefixOfDescriptor(String desc) {
+        final String classNodeSuffix = "tree/ClassNode";
+        int i = desc.indexOf('(');
+        if (i < 0) {
+            return null;
         }
-        return found;
+        i++;
+        while (i < desc.length()) {
+            char c = desc.charAt(i);
+            if (c == ')') {
+                break;
+            }
+            if (c == 'L') {
+                int semi = desc.indexOf(';', i);
+                if (semi < 0) {
+                    return null;
+                }
+                String name = desc.substring(i + 1, semi);
+                if (name.endsWith(classNodeSuffix)) {
+                    return name.substring(0, name.length() - classNodeSuffix.length());
+                }
+                i = semi + 1;
+            } else {
+                // Primitive type letter, '[' array marker, or (after '[')
+                // the element type handled by the 'L' branch above.
+                i++;
+            }
+        }
+        return null;
     }
 
     private static void require(byte[] bytes, int offset, int length) {
