@@ -7,8 +7,8 @@ import java.util.*;
 
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin.MCVersion;
+import io.github.legacymoddingmc.unimixins.common.classpath.TweakClassDeduplicator;
 import net.minecraft.launchwrapper.IClassTransformer;
-import net.minecraft.launchwrapper.Launch;
 import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -117,35 +117,22 @@ public class AllCore implements IFMLLoadingPlugin {
      * the blackboard {@code TweakClasses} list while discovering coremods.
      * Many GTNH-era mods declare the same tweaker
      * ({@code org.spongepowered.asm.launch.MixinTweaker}), so the list ends
-     * up with duplicates that LaunchWrapper then skips one by one, spamming
-     * "Tweak class name ... has already been visited -- skipping" warnings.
-     * By the time coremods are loaded every name is already queued, so
-     * duplicates can be dropped here - in-place, order-preserving - before
-     * the launcher's construction loop iterates the very same list object.
-     * This runs outside that loop, so no concurrent-modification hazard.
+     * up with duplicates that the launcher then skips one by one, warning
+     * about each (LaunchWrapper: "already been visited -- skipping";
+     * RetroFuturaBootstrap: "Duplicate tweaker class ...").
+     * <p>
+     * The primary cleanup happens earlier and at the source, in
+     * {@code MixinTweaker.acceptOptions}: in the standard
+     * FMLTweaker-first argument order that install runs right after
+     * FMLTweaker appended all manifest names but before the launcher's next
+     * construction round warns about the queued duplicates. This
+     * {@code injectData} call is a backstop for entries appended after
+     * MixinTweaker installed. See {@link TweakClassDeduplicator} for the
+     * algorithm (including the index-based-launcher guard). Runs outside
+     * the construction loop, so no concurrent-modification hazard.
      */
     private static void deduplicateTweakClasses() {
-        try {
-            Object value = Launch.blackboard.get("TweakClasses");
-            if(!(value instanceof List)) {
-                return;
-            }
-            List<?> raw = (List<?>)value;
-            Set<Object> seen = new HashSet<>();
-            int removed = 0;
-            Iterator<?> it = raw.iterator();
-            while(it.hasNext()) {
-                if(!seen.add(it.next())) {
-                    it.remove();
-                    removed++;
-                }
-            }
-            if(removed > 0) {
-                LOGGER.info("Removed {} duplicate tweak class entries left by mods declaring the same TweakClass (usually MixinTweaker)", removed);
-            }
-        } catch(Throwable t) {
-            LOGGER.debug("Failed to deduplicate the TweakClasses blackboard list", t);
-        }
+        TweakClassDeduplicator.deduplicateQueuedTweakers();
     }
 
     @Override

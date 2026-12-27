@@ -7,6 +7,7 @@ import java.util.logging.Logger;
 
 import org.spongepowered.asm.launch.platform.CommandLineOptions;
 
+import io.github.legacymoddingmc.unimixins.common.classpath.TweakClassDeduplicator;
 import net.minecraft.launchwrapper.ITweaker;
 import net.minecraft.launchwrapper.LaunchClassLoader;
 
@@ -49,6 +50,17 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
  * is safe during construction (unlike list mutation); and it must happen
  * here, because the duplicates are warned about later in the very same
  * construction loop that instantiates this tweaker.</li>
+ * <li>That filter only covers vanilla LaunchWrapper, which logs through
+ * {@code java.util.logging}: RetroFuturaBootstrap logs its "Duplicate
+ * tweaker class ..." warning through Log4j instead. The robust fix is at
+ * the source: {@link #acceptOptions} runs in the install phase, after
+ * FMLTweaker has appended every tweaker jar's manifest name to the queue
+ * (standard FMLTweaker-first argument order) but before the next
+ * construction round reaches the queued duplicates, so the queue can be
+ * cleaned there. The install loop iterates the {@code Tweaks} list, not
+ * {@code TweakClasses}, so removing entries is safe (unlike in the
+ * constructor). {@code AllCore.injectData} repeats the cleanup as a
+ * backstop for entries appended after this tweaker installed.</li>
  * </ul>
  */
 public class MixinTweaker implements ITweaker {
@@ -83,6 +95,15 @@ public class MixinTweaker implements ITweaker {
 
     @Override
     public final void acceptOptions(List<String> args, File gameDir, File assetsDir, String profile) {
+        try {
+            // Drop redundant queued tweak class names now that FMLTweaker's
+            // install appended every tweaker jar's manifest TweakClass, so
+            // the launcher's next construction round does not warn about
+            // duplicates (see class javadoc). Cosmetic only.
+            TweakClassDeduplicator.deduplicateQueuedTweakers();
+        } catch (Throwable ignored) {
+            // Never let queue cleanup break tweaker installation.
+        }
         Thread launchThread = Thread.currentThread();
         String originalName = launchThread.getName();
         if (!"main".equals(originalName)) {
