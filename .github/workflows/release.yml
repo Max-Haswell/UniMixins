@@ -144,9 +144,13 @@ jobs:
               full=$(git rev-parse HEAD)
               printf '| 1 | Автоматический релиз из коммита `%s` | [%s](%s/commit/%s) |\n' "${short}" "${short}" "${REPO_URL}" "${full}"
             fi
-            if [ "${row}" -ge 100 ] && [ "${total_commits}" -gt "${row}" ]; then
+            # The truncation note must compare COMMIT counts: a subject
+            # split into fragments emits several rows, so comparing the
+            # row count against total_commits would hide the truncation
+            # (and misreport the shown count) whenever fragments occur.
+            if [ "${shown_commits}" -lt "${total_commits}" ]; then
               echo ""
-              echo "Таблица обрезана: показано ${row} из ${total_commits} коммитов."
+              echo "Таблица обрезана: показано ${shown_commits} из ${total_commits} коммитов."
             fi
             echo ""
             echo "## Установка"
