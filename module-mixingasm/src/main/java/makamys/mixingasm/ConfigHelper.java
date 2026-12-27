@@ -41,6 +41,14 @@ public class ConfigHelper {
         case "jar":
             String urlString = resourceURL.getPath();
             int lastExclamation = urlString.lastIndexOf('!');
+            if (lastExclamation < 0) {
+                // A jar: URL without the "!/entry" separator would make the
+                // substring below throw StringIndexOutOfBoundsException -
+                // a runtime error the IOException handling in
+                // createDefaultConfigFileIfMissing cannot catch, aborting
+                // startup instead of degrading to "no default config".
+                throw new IOException("Malformed jar URL for default config resource " + resourceRelPath + ": " + resourceURL);
+            }
             String newURLString = urlString.substring(0, lastExclamation);
             // NOTE: the returned path lives in a new zip FileSystem that the
             // caller must close (see createDefaultConfigFileIfMissing).
