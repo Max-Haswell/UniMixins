@@ -12,6 +12,15 @@ ext.moduleNames = ["module-mixin", "module-compat", "module-mixingasm", "module-
 // projects are evaluated first (tasks.named() does not evaluate them).
 (moduleNames + ["module-common"]).each { evaluationDependsOn(":${it}") }
 
+// AllCore delegates its TweakClasses cleanup to module-common's
+// TweakClassDeduplicator; the common classes themselves enter the all-jar
+// through the module-common jar merged below, so this is compile-only.
+dependencies {
+	compileOnly(project(":module-common")) {
+		transitive = false
+	}
+}
+
 // Release ('') and dev jars of the embedded modules: for modules without
 // Minecraft references the plain shadowJar (classifier '') is the release
 // jar, and the dev merge uses the very same file - its content is the
