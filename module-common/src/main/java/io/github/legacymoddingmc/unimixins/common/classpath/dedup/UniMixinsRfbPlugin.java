@@ -4,7 +4,6 @@ import com.gtnewhorizons.retrofuturabootstrap.api.PluginContext;
 import com.gtnewhorizons.retrofuturabootstrap.api.RfbPlugin;
 import net.minecraft.launchwrapper.Launch;
 
-import java.net.URL;
 import java.util.List;
 
 /**
@@ -43,14 +42,17 @@ public final class UniMixinsRfbPlugin implements RfbPlugin {
     @Override
     public void onConstruction(PluginContext ctx) {
         try {
-            // FML discovery (which normally adds the mods jars) has not run
-            // yet; make sure the jar carrying DedupTweaker is visible to the
-            // LaunchClassLoader before the tweaker loop constructs it.
-            URL codeSource = getClass().getProtectionDomain().getCodeSource().getLocation();
-            if (codeSource != null && Launch.classLoader != null) {
-                Launch.classLoader.addURL(codeSource);
-            }
-
+            // No classpath work needed here: before constructing any plugin,
+            // RFB's PluginLoader already added every plugin jar (including
+            // this combined jar, found by scanning the mods directory) to
+            // both the compat/system classloader and the LaunchClassLoader
+            // via addSilentClasspathUrl, so DedupTweaker is resolvable in
+            // the tweaker loop (its package also gets a classloader
+            // exclusion, delegating to the parent which has the jar).
+            // Adding the URL again via LaunchClassLoader.addURL would be
+            // redundant and would append a duplicate entry to the
+            // loader's sources list (silent adds do not touch that list),
+            // which FML's own mods scan then duplicates.
             Object value = Launch.blackboard.get("TweakClasses");
             if (value instanceof List) {
                 @SuppressWarnings("unchecked")
