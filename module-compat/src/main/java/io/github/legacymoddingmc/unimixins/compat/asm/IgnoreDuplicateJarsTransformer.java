@@ -22,43 +22,53 @@ import static org.objectweb.asm.Opcodes.INVOKESTATIC;
  */
 public class IgnoreDuplicateJarsTransformer implements IClassTransformer {
 
-    private static Set<File> uniMixinsJavaAgentJars;
+    private static volatile Set<File> uniMixinsJavaAgentJars;
 
     public static boolean wantsToRun() {
         return !getUniMixinsJavaAgentJars().isEmpty();
     }
 
     private static Set<File> getUniMixinsJavaAgentJars() {
-        if(uniMixinsJavaAgentJars == null) {
-            uniMixinsJavaAgentJars = new HashSet<>();
-            try {
-                for (String arg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-                    if (arg.startsWith("-javaagent:")) {
-                        String agent = arg.substring("-javaagent:".length());
-                        // Drop any agent options ("-javaagent:path=options"),
-                        // otherwise the File path never equals the candidate
-                        // file and the duplicate is not removed.
-                        int optionsSeparator = agent.indexOf('=');
-                        if (optionsSeparator >= 0) {
-                            agent = agent.substring(0, optionsSeparator);
+        // Double-checked locking: wantsToRun() and the Hooks can be reached
+        // from different threads (class loading is not confined to the main
+        // thread), and publishing the set only after it is fully built
+        // keeps a racing reader from seeing a half-filled HashSet.
+        Set<File> jars = uniMixinsJavaAgentJars;
+        if(jars == null) {
+            synchronized (IgnoreDuplicateJarsTransformer.class) {
+                jars = uniMixinsJavaAgentJars;
+                if(jars == null) {
+                    jars = new HashSet<>();
+                    try {
+                        for (String arg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+                            if (arg.startsWith("-javaagent:")) {
+                                String agent = arg.substring("-javaagent:".length());
+                                // Drop any agent options ("-javaagent:path=options"),
+                                // otherwise the File path never equals the candidate
+                                // file and the duplicate is not removed.
+                                int optionsSeparator = agent.indexOf('=');
+                                if (optionsSeparator >= 0) {
+                                    agent = agent.substring(0, optionsSeparator);
+                                }
+                                File agentFile = new File(agent);
+                                String name = agentFile.getName();
+                                if (name.toLowerCase(Locale.ROOT).contains("unimixins")) {
+                                    // Store the canonical file: ModCandidate files from
+                                    // discovery are absolute, while the agent argument
+                                    // may be relative - raw File.equals would then
+                                    // never match and the duplicate would survive.
+                                    jars.add(agentFile.getCanonicalFile());
+                                }
+                            }
                         }
-                        File agentFile = new File(agent);
-                        String name = agentFile.getName();
-                        if (name.toLowerCase(Locale.ROOT).contains("unimixins")) {
-                            // Store the canonical file: ModCandidate files from
-                            // discovery are absolute, while the agent argument
-                            // may be relative - raw File.equals would then
-                            // never match and the duplicate would survive.
-                            uniMixinsJavaAgentJars.add(agentFile.getCanonicalFile());
-                        }
+                    } catch(Exception e) {
+                        LOGGER.error("Failed to enumerate command line java agents", e);
                     }
+                    uniMixinsJavaAgentJars = jars;
                 }
-            } catch(Exception e) {
-                LOGGER.error("Failed to enumerate command line java agents", e);
             }
-
         }
-        return uniMixinsJavaAgentJars;
+        return jars;
     }
 
     @Override
