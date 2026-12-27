@@ -75,7 +75,12 @@ public final class MixinBooterLegacyPlugin implements IFMLLoadingPlugin {
                     Object theMod = coreModInstanceField(coremod.getClass()).get(coremod);
                     if (theMod instanceof IEarlyMixinLoader) {
                         IEarlyMixinLoader loader = (IEarlyMixinLoader)theMod;
-                        for (String mixinConfig : loader.getMixinConfigs()) {
+                        final List<String> mixinConfigs = loader.getMixinConfigs();
+                        if (mixinConfigs == null) {
+                            LOGGER.warn("IEarlyMixinLoader {} returned a null mixin configs list, skipping it", theMod.getClass().getName());
+                            continue;
+                        }
+                        for (String mixinConfig : mixinConfigs) {
                             if (loader.shouldMixinConfigQueue(mixinConfig)) {
                                 LOGGER.info("Adding {} mixin configuration.", mixinConfig);
                                 Mixins.addConfiguration(mixinConfig);
