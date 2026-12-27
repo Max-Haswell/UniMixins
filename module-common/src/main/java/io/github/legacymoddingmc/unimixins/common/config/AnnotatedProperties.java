@@ -21,27 +21,36 @@ public class AnnotatedProperties {
         try {
             for (Field f : cls.getFields()) {
                 if (f.isAnnotationPresent(ConfigString.class)) {
-                    ConfigString ann = f.getAnnotation(ConfigString.class);
-                    List<String> comment = new ArrayList<>(Arrays.asList(ann.com().split("\n")));
-                    String def = ann.def();
-                    String cat = ann.cat();
+                    // Per-field isolation: one failing field (unsupported
+                    // type, reflective error) must not abort the loop and
+                    // silently leave every later field at its Java default
+                    // (false) instead of the annotated one.
+                    try {
+                        ConfigString ann = f.getAnnotation(ConfigString.class);
+                        List<String> comment = new ArrayList<>(Arrays.asList(ann.com().split("\n")));
+                        String def = ann.def();
+                        String cat = ann.cat();
 
-                    comment.removeIf(s -> s.startsWith("[default:"));
-                    comment.add("[default: " + def + "]");
+                        comment.removeIf(s -> s.startsWith("[default:"));
+                        comment.add("[default: " + def + "]");
 
-                    String key = cat + "." + f.getName();
+                        String key = cat + "." + f.getName();
 
-                    PropertyToken prop = properties.get(key);
-                    if (prop == null) {
-                        prop = new PropertyToken(comment, key, def);
-                        prop.setDirty();
-                    } else {
-                        prop.setComment(comment);
+                        PropertyToken prop = properties.get(key);
+                        if (prop == null) {
+                            prop = new PropertyToken(comment, key, def);
+                            prop.setDirty();
+                        } else {
+                            prop.setComment(comment);
+                        }
+
+                        setFieldValue(f, prop.getValue());
+
+                        properties.put(key, prop);
+                    } catch (Exception e) {
+                        LOGGER.warn("Failed to load config field {}.{} from {}; keeping its current value",
+                                cls.getName(), f.getName(), file, e);
                     }
-
-                    setFieldValue(f, prop.getValue());
-
-                    properties.put(key, prop);
                 }
             }
         } catch(Exception e) {
