@@ -2,8 +2,6 @@ package org.spongepowered.asm.launch;
 
 import java.io.File;
 import java.util.List;
-import java.util.logging.Filter;
-import java.util.logging.Logger;
 
 import org.spongepowered.asm.launch.platform.CommandLineOptions;
 
@@ -42,55 +40,29 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
  * instead of short-circuiting to {@code 0}. The original name is restored
  * afterwards.</li>
  * <li>Many mods declare this very tweaker class in their manifest
- * {@code TweakClass}, so FML queues the name once per such jar and
- * LaunchWrapper warns "already been visited -- skipping" for every
- * duplicate. The constructor therefore installs a {@code java.util.logging}
- * filter on the LaunchWrapper logger that drops exactly that message.
- * Installing a filter does not touch the {@code TweakClasses} list, so it
- * is safe during construction (unlike list mutation); and it must happen
- * here, because the duplicates are warned about later in the very same
- * construction loop that instantiates this tweaker.</li>
- * <li>That filter only covers vanilla LaunchWrapper, which logs through
- * {@code java.util.logging}: RetroFuturaBootstrap logs its "Duplicate
- * tweaker class ..." warning through Log4j instead. The robust fix is at
- * the source: {@link #acceptOptions} runs in the install phase, after
- * FMLTweaker has appended every tweaker jar's manifest name to the queue
- * (standard FMLTweaker-first argument order) but before the next
- * construction round reaches the queued duplicates, so the queue can be
- * cleaned there. The install loop iterates the {@code Tweaks} list, not
- * {@code TweakClasses}, so removing entries is safe (unlike in the
- * constructor). {@code AllCore.injectData} repeats the cleanup as a
- * backstop for entries appended after this tweaker installed.</li>
+ * {@code TweakClass}, so FML queues the name once per such jar and the
+ * launcher warns about every duplicate it reaches ("already been visited
+ * -- skipping" in LaunchWrapper, "Duplicate tweaker class ..." in
+ * RetroFuturaBootstrap). The duplicates are removed at the source instead
+ * of hiding the warnings: {@link #acceptOptions} runs in the install
+ * phase, after FMLTweaker has appended every tweaker jar's manifest name
+ * to the queue (standard FMLTweaker-first argument order) but before the
+ * next construction round reaches the queued duplicates. The install loop
+ * iterates the {@code Tweaks} list, not {@code TweakClasses}, so removing
+ * entries there is safe (unlike in the constructor).
+ * {@code AllCore.injectData} repeats the cleanup as a backstop for entries
+ * appended after this tweaker installed. (An earlier version of this class
+ * additionally filtered the duplicate warnings out of the
+ * {@code java.util.logging} output of vanilla LaunchWrapper; with the
+ * queue cleaned at the source that is no longer needed, and log filtering
+ * is not done on purpose: if an exotic launcher/argument ordering still
+ * warns, the warning is honest signal, not something to hide.)</li>
  * </ul>
  */
 public class MixinTweaker implements ITweaker {
 
     public MixinTweaker() {
         MixinBootstrap.start();
-        suppressDuplicateTweakWarnings();
-    }
-
-    /**
-     * Drops LaunchWrapper's "Tweak class name ... has already been visited
-     * -- skipping" warnings, one per duplicate {@code TweakClass} entry
-     * queued by FML from other mods' manifests. Every other LaunchWrapper
-     * message keeps flowing through any previously installed filter. Purely
-     * cosmetic: failures here must never break tweaker construction.
-     */
-    private static void suppressDuplicateTweakWarnings() {
-        try {
-            Logger launchWrapperLogger = Logger.getLogger("LaunchWrapper");
-            final Filter previous = launchWrapperLogger.getFilter();
-            launchWrapperLogger.setFilter(record -> {
-                String message = record.getMessage();
-                if (message != null && message.contains("already been visited")) {
-                    return false;
-                }
-                return previous == null || previous.isLoggable(record);
-            });
-        } catch (Throwable ignored) {
-            // Logging cosmetics only - never fail construction over them.
-        }
     }
 
     @Override
