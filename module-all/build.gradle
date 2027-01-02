@@ -5,6 +5,11 @@ tasks.withType(AbstractArchiveTask).configureEach {
 	archiveBaseName.set("${project.archives_base}-all-1.7.10")
 }
 
+// Keep the release/artifact version separate from the version reported by
+// Forge. Release tags and JAR names continue to use baseVersion, while the
+// mod's own metadata uses the explicitly requested internal version.
+def modVersion = '41.0.0'
+
 // The order of these determines the order embedded core plugins get initialized in
 ext.moduleNames = ["module-mixin", "module-compat", "module-mixingasm", "module-spongemixins", "module-mixinbooterlegacy", "module-gtnhmixins", "module-mixinextras"]
 
@@ -92,7 +97,9 @@ task createMergedMcmodInfo() {
 				  // No 'v' prefix: Forge compares mod versions with
 				  // ComparableVersion, and "v38" fails ranges such as
 				  // unimixins@[0.3.2,) that plain "38" satisfies.
-				  version: "${baseVersion}",
+				  // This is the internal mod version, independent of the
+				  // release tag and the JAR filename (see modVersion above).
+				  version: "${modVersion}",
 				  mcversion: "1.7.10",
 				  url: project_url,
 				  logoFile: "textures/logo.png",
@@ -287,6 +294,6 @@ tasks.named("clean") {
 // reobfuscated jar). (was: reobf.enabled = false under ForgeGradle).
 
 minecraft {
-	injectedTags.put("VERSION", baseVersion)
+	injectedTags.put("VERSION", modVersion)
 	tagReplacementFiles.add("AllModule.java")
 }
