@@ -24,13 +24,15 @@
  */
 /*
  * UniMixins patch: this is a verbatim copy of UniMix's MixinServiceLaunchWrapper
- * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with three
+ * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with four
  * changes - getMaxCompatibilityLevel() is runtime-aware (JAVA_8 on Java 8,
  * JAVA_21 on newer JVMs), the two upstream ex.printStackTrace() calls log through
- * the class logger instead, and getClassTracker() drops the
+ * the class logger instead, getClassTracker() drops the
  * PACKAGE_TRANSFORMER_EXCLUSION restriction (see FilteringClassTracker below) so
  * deliberately transformer-excluded mixin packages do not spam one ERROR per
- * mixin at startup. The Java 8 and Java 27 artifacts share this source. On Java 8
+ * mixin at startup, and Angelica's DarkModeFontTransformer is excluded from the
+ * metadata delegation chain because its COMPUTE_FRAMES writer can re-enter Mixin.
+ * The Java 8 and Java 27 artifacts share this source. On Java 8
  * the service reports JAVA_8; on newer JVMs it retains JAVA_21, the highest level
  * in the compile-time Mixin 0.8.7 API. Actual JRE/ASM support is still checked by
  * Mixin's compatibility-level implementation. The upstream class is excluded from the UniMix dependency jar and this
@@ -126,7 +128,13 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
         "net.minecraftforge.fml.common.asm.transformers.EventSubscriptionTransformer",
         "cpw.mods.fml.common.asm.transformers.EventSubscriptionTransformer",
         "net.minecraftforge.fml.common.asm.transformers.TerminalTransformer",
-        "cpw.mods.fml.common.asm.transformers.TerminalTransformer"
+        "cpw.mods.fml.common.asm.transformers.TerminalTransformer",
+        // Angelica v37's dark-mode font transformer uses
+        // ClassWriter.COMPUTE_FRAMES. ASM resolves superclasses by loading them,
+        // which can re-enter Mixin while it is preparing a config. Its changes
+        // are method-body/frame changes only, so it is not needed for metadata;
+        // LaunchClassLoader still runs it in the normal class-loading chain.
+        "com.gtnewhorizons.angelica.loading.fml.transformers.DarkModeFontTransformer"
     );
     
     /**
