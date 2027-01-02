@@ -21,7 +21,7 @@ import java.util.List;
  * <li><code>org.objectweb.asm</code> (Mixin 0.8) in classes implementing {@link org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin} or annotated with {@link io.github.legacymoddingmc.unimixins.compat.api.RemapASMForMixin}</li>
  * <p>Implemented as a direct constant-pool rewrite instead of driving an ASM library: the ASM version on the
  * LaunchWrapper classpath varies (5.x on stock LaunchWrapper, 9.x under RetroFuturaBootstrap) and old versions reject
- * newer class files ("Unsupported class major version 71" for the Java 27 bytecode this fork targets). Rewriting the
+ * newer class files ("Unsupported class major version 71" when a launcher supplies newer bytecode). Rewriting the
  * Utf8 constants that hold internal names and type descriptors needs no ASM at all, keeps every other constant-pool
  * index stable, and works for any class-file major version. Any parse failure fails open (the class is returned
  * unchanged) instead of aborting its loading.</p>

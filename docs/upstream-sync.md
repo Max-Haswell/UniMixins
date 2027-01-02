@@ -65,7 +65,8 @@ python3 scripts/check_unimixins_release.py
 
    ```sh
    python3 -m unittest discover -s scripts
-   ./gradlew build   # JDK 27 daemon + Java 27 compilation toolchain, includes the unit tests
+   ./gradlew build   # JDK 27 daemon + Java 8 compilation toolchain, includes the unit tests
+   ./gradlew clean build -PbytecodeTarget=27   # optional Java 27 bytecode variant
    ```
 
    Then run through the manual test mods in [testing.md](testing.md)

@@ -31,8 +31,8 @@ import java.util.List;
  * <p>
  * Must stay Java 8 bytecode: PluginLoader loads plugin classes on whatever
  * JVM RFB booted the game with, and a class-version error there is fatal to
- * startup. Keep it that way even when module-common's temporary Java 8 pin
- * is lifted for the rest of the module.
+ * startup. The module-common Java 8 toolchain pin keeps it that way in both
+ * bytecode variants.
  */
 public final class UniMixinsRfbPlugin implements RfbPlugin {
 

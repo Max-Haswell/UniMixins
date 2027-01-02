@@ -1,6 +1,6 @@
 # Developer usage
 
-Releases are fully automatic in this fork: every push to any branch triggers the `Release` workflow, which computes the next numeric tag (`v<N>` after the highest existing one), builds the mod, and publishes a GitHub release named `UniMixins-All - v<N>` with the single combined asset `+UniMixins.All-v<N>.jar`. Pushing a tag manually also works (the pushed tag becomes the release version as-is), and a release can be cut on demand via the workflow's `workflow_dispatch` trigger. No manual tagging, drafts, or attaching assets are needed.
+Releases are fully automatic in this fork: every push to any branch triggers the `Release` workflow, which computes the next numeric tag (`v<N>` after the highest existing one), builds both bytecode variants, and publishes a GitHub release named `UniMixins-All - v<N>` with two combined assets: `+UniMixins.All-v<N>.jar` (Java 8/default) and `+UniMixins.All-v<N>-jdk27.jar` (Java 27). Install only one of them. Pushing a tag manually also works (the pushed tag becomes the release version as-is), and a release can be cut on demand via the workflow's `workflow_dispatch` trigger. No manual tagging, drafts, or attaching assets are needed.
 
 The release notes are generated from the commit subjects since the previous `v<N>` tag, so write commit subjects as the descriptions you want to see in the release table.
 

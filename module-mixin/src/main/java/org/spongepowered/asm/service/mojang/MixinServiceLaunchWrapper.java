@@ -25,16 +25,15 @@
 /*
  * UniMixins patch: this is a verbatim copy of UniMix's MixinServiceLaunchWrapper
  * (LegacyModdingMC/UniMix tag 0.15.6_mixin.0.8.7, src/launchwrapper) with three
- * changes - getMaxCompatibilityLevel() reports JAVA_21 instead of JAVA_8, the
- * two upstream ex.printStackTrace() calls log through the class logger instead,
- * and getClassTracker() drops the PACKAGE_TRANSFORMER_EXCLUSION restriction
- * (see FilteringClassTracker below) so deliberately transformer-excluded
- * mixin packages do not spam one ERROR per mixin at startup. This fork
- * runs exclusively on JDK 27 with ASM 9.10.1 (which reads class file major 71 and
- * satisfies JAVA_25's isSupported check), so mixin configs requesting JAVA_17 or
- * higher are legitimately supported and must not trigger the "requested
- * compatibility level is higher than the level supported by LaunchWrapper"
- * warning. The upstream class is excluded from the UniMix dependency jar and this
+ * changes - getMaxCompatibilityLevel() is runtime-aware (JAVA_8 on Java 8,
+ * JAVA_21 on newer JVMs), the two upstream ex.printStackTrace() calls log through
+ * the class logger instead, and getClassTracker() drops the
+ * PACKAGE_TRANSFORMER_EXCLUSION restriction (see FilteringClassTracker below) so
+ * deliberately transformer-excluded mixin packages do not spam one ERROR per
+ * mixin at startup. The Java 8 and Java 27 artifacts share this source. On Java 8
+ * the service reports JAVA_8; on newer JVMs it retains JAVA_21, the highest level
+ * in the compile-time Mixin 0.8.7 API. Actual JRE/ASM support is still checked by
+ * Mixin's compatibility-level implementation. The upstream class is excluded from the UniMix dependency jar and this
  * copy is relocated on build like the rest of Mixin (see the serviceJar step in
  * module-mixin/build.gradle): ASM into org.spongepowered.asm.lib and Guava into
  * org.spongepowered.include.com.google, matching UniMix's own shading of
@@ -217,11 +216,13 @@ public class MixinServiceLaunchWrapper extends MixinServiceAbstract implements I
      */
     @Override
     public CompatibilityLevel getMaxCompatibilityLevel() {
-        // UniMixins patch (see file header): report the highest compatibility
-        // level this fork can actually honour on JDK 27 + ASM 9.10.1. JAVA_21 is
-        // the highest level in the stock Mixin 0.8.7 enum this file compiles
-        // against (the bundled UniMix runtime enum goes up to JAVA_25, and its
-        // isSupported() checks pass on JDK 27 + ASM 9.10.1 either way).
+        // Do not advertise newer levels to a Java 8 runtime. Newer runtimes
+        // retain the previous JAVA_21 behavior; Mixin still validates the
+        // requested level against the actual JRE and ASM before applying it.
+        String javaVersion = System.getProperty("java.specification.version", "");
+        if ("1.8".equals(javaVersion) || "8".equals(javaVersion)) {
+            return CompatibilityLevel.JAVA_8;
+        }
         return CompatibilityLevel.JAVA_21;
     }
     

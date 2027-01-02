@@ -113,13 +113,14 @@ The Fabric fork of Mixin is more actively maintained than the upstream fork, and
 
 When editing the source code of modules, please document your changes in the module's CREDITS file. This allows people to easily see what we have changed, and lets other developers know what changes they have to keep in mind when syncing with upstream.
 
-The build runs on Gradle 9.9 with a JDK 27 daemon (pinned in `gradle/gradle-daemon-jvm.properties`), and compilation targets Java 27 bytecode via a JDK 27 toolchain: this project's launcher bundles JDK 27 and everything runs on it. Just run `./gradlew build` with a JDK 27 installed.
+The build runs on Gradle 9.9 with a JDK 27 daemon (pinned in `gradle/gradle-daemon-jvm.properties`). Compilation targets Java 8 bytecode by default via an auto-provisioned Azul JDK 8 toolchain (Minecraft 1.7.10 requires Java 8 jars); use `./gradlew build -PbytecodeTarget=27` for the Java 27 variant. Just run either command with JDK 27 installed.
 
 ### Useful commands
 
 * `./gradlew module-XXX:build`: builds the module named XXX
 
 ### Build flags
+* `-PbytecodeTarget=27`: build the Java 27 variant instead of the default Java 8 variant; use `clean` when switching targets between builds.
 * `-Plocal`: use the locally built version of `unimix` when building the Mixin module.
     * Invoke `./gradlew publishToMavenLocal` in the UniMix repo first to install a local build.
 * `-PenableAltMixin`: build alternate flavors of the Mixin module, not just UniMix.

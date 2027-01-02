@@ -3,9 +3,10 @@
 #
 # * Every push to any branch cuts a new release: the next numeric tag
 #   (v1, v2, v3, ...) after the highest existing v<N> tag is computed, the
-#   combined jar is published as +UniMixins.All-<tag>.jar and the release is
-#   named "UniMixins-All - <tag>". The changelog is generated from the
-#   commits since the previous v<N> tag.
+#   two combined jars are published: +UniMixins.All-<tag>.jar (Java 8) and
+#   +UniMixins.All-<tag>-jdk27.jar (Java 27). The release is named
+#   "UniMixins-All - <tag>". The changelog is generated from the commits
+#   since the previous v<N> tag.
 # * Pushing a tag manually keeps working as before: the pushed tag becomes
 #   the release version as-is.
 # * workflow_dispatch allows cutting a release on demand from the UI.
@@ -13,9 +14,8 @@
 # The build migrated to RetroFuturaGradle (see buildscript/forge-1.7.gradle):
 # Gradle itself runs on JDK 27 (pinned in gradle/gradle-daemon-jvm.properties;
 # Java 27 daemon support requires Gradle 9.8+), while compilation
-# uses a Java 27 toolchain (this fork's launcher bundles JDK 27, so jars
-# carry Java 27 bytecode). Both JDKs are installed below (8 is only for the
-# legacy publish/ subproject).
+# uses a selectable toolchain: Java 8 by default and Java 27 with
+# -PbytecodeTarget=27. Both JDKs are installed below.
 
 name: Release
 
@@ -120,8 +120,10 @@ jobs:
             echo "| # | Описание изменения | Коммит |"
             echo "|---:|---|---|"
             row=0
+            shown_commits=0
             while IFS="$(printf '\t')" read -r full subject; do
               [ -n "${full}" ] || continue
+              shown_commits=$((shown_commits + 1))
               short=$(printf '%s' "${full}" | cut -c1-7)
               # Safety net: never let an internal "Аудит:" label leak into
               # the published description - strip it if a commit subject
@@ -140,6 +142,7 @@ jobs:
               done <<< "${fragments}"
             done < <(git log --format='%H%x09%s' "${RANGE}" | head -100)
             if [ "${row}" -eq 0 ]; then
+              shown_commits=1
               short=$(git rev-parse --short=7 HEAD)
               full=$(git rev-parse HEAD)
               printf '| 1 | Автоматический релиз из коммита `%s` | [%s](%s/commit/%s) |\n' "${short}" "${short}" "${REPO_URL}" "${full}"
@@ -156,14 +159,15 @@ jobs:
             echo "## Установка"
             echo ""
             echo "1. Установите Minecraft 1.7.10 и совместимый Forge (рекомендуется Forge 10.13.4.1614)."
-            echo "2. Поместите \`+UniMixins.All-${RELEASE_TAG}.jar\` в папку \`mods\`. Отдельный серверный JAR не требуется — этот же файл подходит для клиента и сервера. Символ «плюс» в начале имени нужен, чтобы файл стоял первым по алфавиту в папке mods и его классы были доступны остальным модам при загрузке."
-            echo "3. Удалите предыдущие версии **UniMixins**, если они имеются."
-            echo "4. Не ставьте рядом отдельные Mixin, MixinBooterLegacy, SpongeMixins, GTNHMixins, Mixingasm или GasStation — нужные модули уже включены в этот JAR, дубли приведут к конфликту."
+            echo "2. Выберите один JAR: \`+UniMixins.All-${RELEASE_TAG}.jar\` для Java 8 или \`+UniMixins.All-${RELEASE_TAG}-jdk27.jar\` для JDK 27. Не ставьте оба варианта одновременно."
+            echo "3. Поместите выбранный JAR в папку \`mods\`. Отдельный серверный JAR не требуется — этот же файл подходит для клиента и сервера. Символ «плюс» в начале имени нужен, чтобы файл стоял первым по алфавиту в папке mods и его классы были доступны остальным модам при загрузке."
+            echo "4. Удалите предыдущие версии **UniMixins**, если они имеются."
+            echo "5. Не ставьте рядом отдельные Mixin, MixinBooterLegacy, SpongeMixins, GTNHMixins, Mixingasm или GasStation — нужные модули уже включены в этот JAR, дубли приведут к конфликту."
           } > /tmp/changelog.md
           echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
           echo "RELEASE_VERSION=${RELEASE_VERSION}" >> "$GITHUB_ENV"
           echo "Release ${RELEASE_TAG} (version ${RELEASE_VERSION}), previous tag: ${PREV_TAG:-none}"
-      - name: Set up JDKs (27 = daemon + compilation, 8 = legacy publish subproject)
+      - name: Set up JDKs (8 = Java 8 toolchain, 27 = daemon + Java 27 toolchain)
         uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
@@ -179,65 +183,87 @@ jobs:
           validate-wrappers: true
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Build with Gradle (includes unit tests)
-        # No separate workspace-setup step: RetroFuturaGradle builds the
+      - name: Build Java 8 variant
+        # No separate workspace-setup step: RFG builds the
         # deobfuscated Minecraft workspace as task dependencies of compileJava.
         run: |
           set -o pipefail
-          ./gradlew build --stacktrace 2>&1 | tee "${RUNNER_TEMP}/build.log"
-      - name: Copy artifacts to a single directory
-        # Deterministic collector (see scripts/collect_artifacts.py for the
-        # selection rules); replaces the old mv-by-glob shell logic.
+          ./gradlew clean build -PbytecodeTarget=8 --no-build-cache 2>&1 | tee "${RUNNER_TEMP}/build-java8.log"
+      - name: Collect Java 8 artifacts
         run: python3 scripts/collect_artifacts.py
-      - name: Sanity-check combined jar contents
-        # The -all jar must contain only UniMixins/module classes: no bundled
-        # Minecraft itself. Report sizes and minecraft-entry counts as an
-        # annotation. Same step as in gradle.yml.
+      - name: Check Java 8 artifacts
+        run: python3 scripts/check_artifacts.py --directory build/tmp/ci --max-major 52
+      - name: Stage Java 8 artifacts
         run: |
-          python3 - <<'PYEOF'
-          import glob, os, zipfile
-          lines = []
-          for path in sorted(glob.glob("build/tmp/ci/*.jar")):
-              with zipfile.ZipFile(path) as z:
-                  names = z.namelist()
-                  majors = sorted({int.from_bytes(z.read(n)[6:8], "big") for n in names if n.endswith(".class")})
-              mc = sum(1 for n in names if n.startswith("net/minecraft/"))
-              lines.append(f"{os.path.basename(path)}: {os.path.getsize(path)} bytes, {len(names)} entries, {mc} minecraft entries, class majors {majors}")
-          text = "; ".join(lines).replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
-          print(f"::warning title=artifact-contents::{text}")
-          PYEOF
-      - uses: actions/upload-artifact@v4
+          rm -rf "${RUNNER_TEMP}/ci-java8" "${RUNNER_TEMP}/ci-java8-sources"
+          cp -a build/tmp/ci "${RUNNER_TEMP}/ci-java8"
+          cp -a build/tmp/ci-sources "${RUNNER_TEMP}/ci-java8-sources"
+      - name: Build Java 27 variant
+        # No separate workspace-setup step: RFG builds the
+        # deobfuscated Minecraft workspace as task dependencies of compileJava.
+        run: |
+          set -o pipefail
+          ./gradlew clean build -PbytecodeTarget=27 --no-build-cache 2>&1 | tee "${RUNNER_TEMP}/build-java27.log"
+      - name: Collect Java 27 artifacts
+        run: python3 scripts/collect_artifacts.py --main-out build/tmp/ci-jdk27 --sources-out build/tmp/ci-jdk27-sources
+      - name: Check Java 27 artifacts
+        run: python3 scripts/check_artifacts.py --directory build/tmp/ci-jdk27 --max-major 71 --require-major 71
+      - name: Restore Java 8 artifacts for publishing
+        run: |
+          rm -rf build/tmp/ci build/tmp/ci-sources
+          cp -a "${RUNNER_TEMP}/ci-java8" build/tmp/ci
+          cp -a "${RUNNER_TEMP}/ci-java8-sources" build/tmp/ci-sources
+      - name: Upload Java 8 package
+        uses: actions/upload-artifact@v4
         with:
           name: Package
           path: build/tmp/ci
-      - uses: actions/upload-artifact@v4
+      - name: Upload Java 27 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Package-jdk27
+          path: build/tmp/ci-jdk27
+      - name: Upload Java 8 sources
+        uses: actions/upload-artifact@v4
         with:
           name: Package-sources
           path: build/tmp/ci-sources
+      - name: Upload Java 27 sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: Package-sources-jdk27
+          path: build/tmp/ci-jdk27-sources
       # The changelog (/tmp/changelog.md) is generated by the
       # "Determine release version and changelog" step above.
-      - name: Prepare release asset (combined jar only, renamed)
-        # This fork publishes a single file per release: the combined -all
-        # jar, renamed to +UniMixins.All-<tag>.jar. (The CompatFuture module
-        # targets Minecraft 1.8.9+ and is not published by this 1.7.10-only
-        # fork - its relocated stub IFMLLoadingPlugin would shadow the real
-        # FML classes on 1.7.10 if installed.) The leading '+' is
-        # load-bearing (same convention as upstream's +unimixins-all jars):
-        # Forge/LaunchWrapper register tweakers and coremods in alphabetical
-        # jar order, so a plain "UniMixins..." name sorts late and other
-        # mods' coremods implementing GTNHMixins API interfaces (e.g.
-        # IEarlyMixinLoader) fail with NoClassDefFoundError because this
-        # jar is not on the classpath yet. The per-module jars stay in the
-        # CI artifacts (Package) but are not release assets.
+      - name: Prepare release assets (Java 8 and Java 27 combined jars)
+        # Publish two combined jars in the same release. The unsuffixed name
+        # remains the Java 8/default artifact for existing installation
+        # instructions; the -jdk27 suffix makes the newer bytecode variant
+        # explicit. CompatFuture is not published by this 1.7.10-only fork.
+        # The leading '+' is load-bearing: Forge/LaunchWrapper register
+        # tweakers and coremods in alphabetical jar order, so a plain
+        # "UniMixins..." name sorts late and other mods' coremods implementing
+        # GTNHMixins API interfaces (e.g. IEarlyMixinLoader) can fail with
+        # NoClassDefFoundError because this jar is not on the classpath yet.
+        # Per-module jars stay in CI artifacts, not in release-assets.
         run: |
           mkdir -p release-assets
-          found=0
+          found_java8=0
           for f in build/tmp/ci/+unimixins-all-*.jar; do
             case "$f" in *-dev.jar) continue;; esac
+            [ "$found_java8" -eq 0 ] || { echo "ERROR: multiple Java 8 combined jars"; exit 1; }
             cp "$f" "release-assets/+UniMixins.All-${RELEASE_TAG}.jar"
-            found=1
+            found_java8=1
           done
-          [ "$found" = 1 ] || { echo "ERROR: combined -all jar not found in build/tmp/ci"; exit 1; }
+          [ "$found_java8" -eq 1 ] || { echo "ERROR: Java 8 combined -all jar not found in build/tmp/ci"; exit 1; }
+          found_java27=0
+          for f in build/tmp/ci-jdk27/+unimixins-all-*.jar; do
+            case "$f" in *-dev.jar) continue;; esac
+            [ "$found_java27" -eq 0 ] || { echo "ERROR: multiple Java 27 combined jars"; exit 1; }
+            cp "$f" "release-assets/+UniMixins.All-${RELEASE_TAG}-jdk27.jar"
+            found_java27=1
+          done
+          [ "$found_java27" -eq 1 ] || { echo "ERROR: Java 27 combined -all jar not found in build/tmp/ci-jdk27"; exit 1; }
           ls -la release-assets
       - name: Release
         uses: softprops/action-gh-release@v2
@@ -253,6 +279,8 @@ jobs:
       # (with a warning) when the secrets are absent instead of failing the
       # whole release. When the secrets ARE present, a failed publish still
       # fails loudly - no `|| true` masking.
+      # External publishers receive the restored Java 8 artifacts; the Java 27
+      # variant is published as an additional GitHub release asset.
       # NOTE: the publish/ subproject is a separate, legacy Gradle 7.4.2 build
       # and must run on JDK 8, hence JAVA_HOME points at the installed JDK 8.
       - name: Publish to Modrinth
@@ -279,7 +307,7 @@ jobs:
         run: echo "::warning::CURSEFORGE_TOKEN secret not set - skipping CurseForge publishing for this release."
       - name: Publish to GTNH maven
         if: ${{ env.MAVEN_PASSWORD != '' }}
-        run: ./gradlew publish --stacktrace
+        run: ./gradlew clean publish -PbytecodeTarget=8 --no-build-cache --stacktrace
         env:
           MAVEN_URL: ${{ secrets.MAVEN_URL }}
           MAVEN_USER: ${{ secrets.MAVEN_USERNAME }}

@@ -1,10 +1,10 @@
 /** Common code for Forge 1.7.10 builds.
  *
  * Migrated from ForgeGradle 1.2 (anatawa12 fork) to RetroFuturaGradle (RFG).
- * Gradle runs on JDK 27 (see gradle/gradle-daemon-jvm.properties), and
- * compilation uses a Java 27 toolchain: this fork's launcher bundles
- * JDK 27 and everything (launcher, mods, server) runs on it, so the
- * produced jars carry Java 27 bytecode (class file major version 71).
+ * Gradle runs on JDK 27 (see gradle/gradle-daemon-jvm.properties), while
+ * compilation uses a selectable Java toolchain: Java 8 by default for
+ * Minecraft 1.7.10, or Java 27 with -PbytecodeTarget=27. The default jars
+ * carry Java 8 bytecode (class file major version 52).
  *
  * Behaviour preserved from the ForgeGradle setup:
  *  - project version comes from `git describe --tags --dirty` (leading "v"
@@ -231,13 +231,20 @@ tasks.named("compileJava") {
 	dependsOn "stripFml112Universal"
 }
 
-// Compile with a Java 27 toolchain: the project's launcher bundles JDK 27
-// and mods/server run on it exclusively, so modules target Java 27
-// bytecode. No vendor is pinned, so any local JDK 27 works (foojay
-// auto-provisions one when none is installed).
+// Select the bytecode target independently of the JDK running Gradle.
+// Java 8 is the safe default for Minecraft 1.7.10; the Java 27 variant is
+// opt-in so both artifacts can be produced from the same sources.
+def bytecodeTarget = project.findProperty("bytecodeTarget")?.toString() ?: "8"
+if (!(bytecodeTarget in ["8", "27"])) {
+	throw new GradleException("bytecodeTarget must be 8 or 27, found '${bytecodeTarget}'")
+}
 java {
 	toolchain {
-		languageVersion.set(JavaLanguageVersion.of(27))
+		languageVersion.set(JavaLanguageVersion.of(bytecodeTarget.toInteger()))
+		if (bytecodeTarget == "8") {
+			// Azul covers the most platforms, crucially including macOS arm64.
+			vendor.set(JvmVendorSpec.AZUL)
+		}
 	}
 }
 

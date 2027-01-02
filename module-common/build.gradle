@@ -6,15 +6,9 @@ tasks.withType(AbstractArchiveTask).configureEach {
 	archiveBaseName.set("${project.archives_base}-common-1.7.10")
 }
 
-// TEMPORARY (Java 27 bytecode rollout): this module stays on the Java 8
-// toolchain for the same reason as module-compat (see the comment there):
-// module-compat must compile at major 52 for RFG's reobfuscator, and a
-// Java 8 consumer cannot resolve this project's Java 27 variants - while
-// Java 27 consumers happily consume a Java 8 library like this one. Remove
-// this block together with module-compat's when RFG reads major 71.
-// NOTE: the RFB plugin classes in common.classpath.dedup must stay Java 8
-// bytecode even after this pin is lifted (RFB loads plugins on any JVM it
-// boots the game with and a class-version error there is fatal).
+// Keep the RFB plugin classes at Java 8 in both bytecode variants: RFB loads
+// plugins on whatever JVM it boots the game with, and a class-version error
+// there is fatal. module-compat also consumes this Java 8 library.
 java {
 	toolchain {
 		languageVersion.set(JavaLanguageVersion.of(8))
